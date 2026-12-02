@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <meta name="description" content="TenderHaat is a secure e-tendering and bid evaluation platform.">
+  <title>TenderHaat | E-Tendering Platform</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#overview" aria-label="TenderHaat home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" focusable="false">
+            <path d="M7 10.5 20 4l13 6.5v19L20 36 7 29.5z" fill="currentColor" opacity=".18"/>
+            <path d="m12 13 8-4 8 4v5l-8 4-8-4zm0 9 8 4 8-4m-8 0v9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+          </svg>
+        </span>
+        <span class="brand-name">Tender<span>Haat</span><small>PUBLIC PROCUREMENT, MADE CLEAR</small></span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-link is-active" type="button" data-view="overview" aria-controls="overview-view" aria-current="page">Overview</button>
+        <button class="nav-link" type="button" data-view="buyer" aria-controls="buyer-view">Buyer</button>
+        <button class="nav-link" type="button" data-view="seller" aria-controls="seller-view">Seller</button>
+        <button class="nav-link" type="button" data-view="admin" aria-controls="admin-view">Admin</button>
+      </nav>
+
+      <div class="header-actions" aria-label="Account actions">
+        <button class="button button-quiet" type="button" disabled title="Available after authentication is integrated">Log in <span class="sr-only">(coming later)</span></button>
+        <button class="button button-primary button-small" type="button" disabled title="Available after registration is integrated">Register <span class="sr-only">(coming later)</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-shell">
+    <div class="notice" role="status">
+      <span class="notice-dot" aria-hidden="true"></span>
+      <p><strong>Early access preview</strong><span> Interface foundation only. Sign-in and live tender services are not connected.</span></p>
+    </div>
+
+    <div class="view-status sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <section class="view-panel" id="overview-view" data-view-panel="overview" aria-labelledby="overview-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> A clearer way to procure</p>
+          <h1 id="overview-title">Good work starts<br>with <span>good tenders.</span></h1>
+          <p class="hero-intro">A transparent space for purchasing teams, suppliers, and evaluation committees to move procurement forward with confidence.</p>
+          <div class="hero-actions">
+            <button class="button button-primary" type="button" data-view="buyer">Explore buyer workspace <span aria-hidden="true">→</span></button>
+            <button class="button button-outline" type="button" data-view="seller">For suppliers</button>
+          </div>
+          <p class="hero-footnote"><span class="secure-icon" aria-hidden="true">✓</span> Designed for secure, accountable procurement</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-orbit orbit-one"></div>
+          <div class="art-orbit orbit-two"></div>
+          <div class="art-card art-card-back"><span class="art-card-mark">TH</span><span class="art-line"></span><span class="art-line short"></span><span class="art-stamp">OPEN</span></div>
+          <div class="art-card art-card-front">
+            <span class="art-card-label">TENDERHaat / PROCUREMENT</span>
+            <span class="art-document"><span></span><span></span><span></span></span>
+            <span class="art-card-title">Opportunity<br>starts here.</span>
+            <span class="art-card-bottom"><span class="art-dot"></span> Clear. Fair. Accountable.</span>
+          </div>
+          <span class="art-sparkle sparkle-one">✳</span><span class="art-sparkle sparkle-two">✦</span>
+        </div>
+      </div>
+
+      <div class="section-heading">
+        <div><p class="eyebrow">One platform, three perspectives</p><h2>Built around the people who make it happen</h2></div>
+        <p>Choose a workspace to preview its starting point. Role access is not enabled yet.</p>
+      </div>
+      <div class="role-grid">
+        <article class="role-card buyer-card">
+          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 20V8l6-4 6 4v12M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 20v-3h4v3"/></svg></div>
+          <span class="role-tag">FOR PURCHASING TEAMS</span>
+          <h3>Buyer</h3>
+          <p>Prepare opportunities, define requirements, and follow each tender through its lifecycle.</p>
+          <button class="text-link" type="button" data-view="buyer">Preview buyer workspace <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="role-card seller-card">
+          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M8 12h8M8 15h8M10 20v-3h4v3"/></svg></div>
+          <span class="role-tag">FOR SUPPLIERS</span>
+          <h3>Seller</h3>
+          <p>Discover relevant opportunities and prepare compliant submissions before deadlines.</p>
+          <button class="text-link" type="button" data-view="seller">Preview seller workspace <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="role-card admin-card">
+          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6zm-3 9 2 2 4-4"/></svg></div>
+          <span class="role-tag">FOR EVALUATION COMMITTEES</span>
+          <h3>Admin</h3>
+          <p>Support controlled evaluation, recommendations, and accountable oversight.</p>
+          <button class="text-link" type="button" data-view="admin">Preview admin workspace <span aria-hidden="true">→</span></button>
+        </article>
+      </div>
+
+      <div class="trust-strip">
+        <span class="trust-icon" aria-hidden="true">✦</span>
+        <p><strong>Built for trust at every step.</strong> Clear requirements. Fair participation. Accountable decisions.</p>
+        <span class="trust-caption">TENDERHAAT / CSE 3220</span>
+      </div>
+    </section>
+
+    <section class="view-panel" id="buyer-view" data-view-panel="buyer" aria-labelledby="buyer-title" hidden>
+      <div class="workspace-heading">
+        <div><p class="eyebrow"><span class="eyebrow-line"></span> BUYER WORKSPACE</p><h1 id="buyer-title">Plan your next <span>opportunity.</span></h1>
+          <p class="workspace-intro">A starting point for purchasing teams to shape and oversee procurement. Sign in and tender services are not available in this preview.</p></div>
+        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+      </div>
+      <div class="workspace-grid">
+        <article class="workspace-card workspace-card-wide">
+          <div class="card-heading"><div><p class="card-kicker">TENDER WORKSPACE</p><h2>Your procurement overview</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
+          <p class="empty-state">Your tender workspace will appear here once buyer authentication and tender APIs are ready.</p>
+          <button class="button button-primary" type="button" disabled title="Tender creation is not connected yet">Create a tender <span class="sr-only">(unavailable in preview)</span></button>
+        </article>
+        <article class="workspace-card">
+          <p class="card-kicker">NEXT STEPS</p><h2>From draft to decision</h2>
+          <ol class="step-list"><li><span>01</span> Define requirements</li><li><span>02</span> Publish an opportunity</li><li><span>03</span> Review after closing</li></ol>
+          <p class="card-note">Workflow preview only. No tender can be created or published here.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="view-panel" id="seller-view" data-view-panel="seller" aria-labelledby="seller-title" hidden>
+      <div class="workspace-heading">
+        <div><p class="eyebrow"><span class="eyebrow-line"></span> SELLER WORKSPACE</p><h1 id="seller-title">Find your next <span>opportunity.</span></h1>
+          <p class="workspace-intro">A starting point for suppliers to discover tenders and manage submissions. Public tender and bid APIs are not connected in this preview.</p></div>
+        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+      </div>
+      <div class="workspace-grid">
+        <article class="workspace-card workspace-card-wide">
+          <div class="card-heading"><div><p class="card-kicker">PUBLIC OPPORTUNITIES</p><h2>Browse open tenders</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">⌕</span>
+            <p>Open tender listings will appear when the public tender API is available.</p>
+          </div>
+          <button class="button button-outline" type="button" disabled title="Tender search is not connected yet">Browse tenders <span class="sr-only">(unavailable in preview)</span></button>
+        </article>
+        <article class="workspace-card">
+          <p class="card-kicker">YOUR SUBMISSIONS</p><h2>Bid with confidence</h2>
+          <p class="card-copy">Authenticated bid submission and private bid status will be added after seller sign-in and bid services are ready.</p>
+          <div class="privacy-note"><span aria-hidden="true">◇</span><span><strong>Confidential by design</strong><br>Bid details must remain protected by the server.</span></div>
+          <button class="button button-primary" type="button" disabled title="Bid submission is not connected yet">Manage submissions <span class="sr-only">(unavailable in preview)</span></button>
+        </article>
+      </div>
+    </section>
+
+    <section class="view-panel" id="admin-view" data-view-panel="admin" aria-labelledby="admin-title" hidden>
+      <div class="workspace-heading">
+        <div><p class="eyebrow"><span class="eyebrow-line"></span> ADMIN WORKSPACE</p><h1 id="admin-title">Decisions with <span>accountability.</span></h1>
+          <p class="workspace-intro">A starting point for authorized evaluation committees to review closed bids and oversee decisions. No admin access or evaluation service is connected.</p></div>
+        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+      </div>
+      <div class="workspace-grid">
+        <article class="workspace-card workspace-card-wide">
+          <div class="card-heading"><div><p class="card-kicker">EVALUATION OVERVIEW</p><h2>Committee workspace</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
+          <p class="empty-state">Evaluation queues and tender records will appear here after administrator authentication and evaluation APIs are implemented.</p>
+          <button class="button button-primary" type="button" disabled title="Evaluation is not connected yet">Open evaluations <span class="sr-only">(unavailable in preview)</span></button>
+        </article>
+        <article class="workspace-card">
+          <p class="card-kicker">CONTROLLED PROCESS</p><h2>Review after close</h2>
+          <ol class="step-list"><li><span>01</span> Confirm tender is closed</li><li><span>02</span> Evaluate eligible bids</li><li><span>03</span> Record a recommendation</li></ol>
+          <p class="card-note">The server must enforce roles, ownership, and tender state for every action.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="#overview">Tender<span>Haat</span></a>
+      <p>Transparent procurement. Thoughtfully delivered.</p>
+      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> FRONTEND PREVIEW · SERVICES OFFLINE</span>
+    </div>
+  </footer>
+</body>
+</html>
