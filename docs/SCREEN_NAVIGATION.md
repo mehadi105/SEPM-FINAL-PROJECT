@@ -1,45 +1,63 @@
 # TenderHaat screen navigation
 
-## Current Day 1 shell
+The static Spring Boot interface is served from `/`. The navigation and workspace
+views are client-side screens; the backend remains responsible for authorization.
 
-The static Spring Boot interface is served from `/`. The header navigation and the
-workspace preview links switch between four client-side views:
+## Screens
 
-| View | What is visible now | Integration still required |
+| Screen | Behavior | API status |
 | --- | --- | --- |
-| Overview | Product introduction and Buyer, Seller, and Admin entry points. No tender records or activity metrics are fabricated. | Public tender summaries and live platform information, once their APIs are available. |
-| Buyer | Procurement workflow outline and an empty workspace state. Tender creation is visibly unavailable. | Authentication, buyer-authorized tender listing/details, draft creation, and tender lifecycle actions. |
-| Seller | Empty public-opportunity state and a confidentiality reminder. Search and submission actions are visibly unavailable. | Public tender discovery, seller authentication, own-bid status, and deadline/state-validated bid submission. |
-| Admin | Evaluation workflow outline and an empty committee workspace. Evaluation actions are visibly unavailable. | Administrator authentication, closed-bid evaluation queue, evaluation, recommendation, and authorization-checked decisions. |
+| Overview | Public landing screen with Buyer, Seller, and Admin workspace previews. | No tender data is fabricated; tender APIs are not integrated. |
+| Sign in | Email/password form. Sends `email` and `password` to the login API, then validates the returned token with `/me`. | Connected; login can return `503` until account persistence is implemented. |
+| Register | Full name, email, password, and Buyer/Seller role. Seller selection reveals a required company name. Admin is never offered. Successful registration returns to sign in; it does not auto-login. | Connected; registration can return `503` until account persistence is implemented. |
+| Buyer workspace | Buyer role navigation after a verified login; otherwise available only as a clearly described layout preview from Overview. | Tender CRUD and buyer-specific API integration remain pending. |
+| Seller workspace | Seller role navigation after a verified login; otherwise available only as a clearly described layout preview from Overview. | Tender discovery, bid APIs, and private submission data remain pending. |
+| Admin workspace | Admin role navigation after a verified login; otherwise available only as a clearly described layout preview from Overview. | Evaluation and approval APIs remain pending. |
 
-The Log in and Register controls are disabled placeholders. No forms, simulated
-results, test accounts, or successful procurement actions are presented. Selecting
-a Buyer, Seller, or Admin view is only a way to preview the layout: it does not
-authenticate a user, grant a role, or enforce authorization.
+## Authentication API integration
 
-## Navigation and accessibility
+Requests use the DTO fields and response shapes in `AUTH_API_CONTRACT.md` and
+`AuthDtos`:
 
-- Header navigation buttons switch views without a page reload.
-- The selected header item exposes `aria-current="page"`; view changes are
-  announced through a polite live region and focus moves to the destination heading.
-- A skip-to-content link, visible keyboard focus, semantic headings, and responsive
-  layouts support keyboard and small-screen use.
-- Disabled controls communicate that dependent services are not yet integrated.
+- `POST /api/auth/register` sends `fullName`, `email`, `password`, `role`, and
+  `companyName` (`null` for Buyer). The `201 UserSummary` response is reported as
+  account creation only; the user must sign in separately.
+- `POST /api/auth/login` sends `email` and `password`. The UI verifies the
+  `TokenResponse` shape, then calls `GET /api/auth/me` using its Bearer token.
+  Authenticated role navigation is enabled only after the returned
+  `PrincipalView` is authenticated and its email and role match the login response.
+- `POST /api/auth/logout` sends the in-memory Bearer token. The frontend clears
+  its local session even if the request fails and reports when server-side
+  revocation could not be confirmed.
 
-## API and security boundary
+Registration validates the backend's full-name (2–120), password (12–128), email,
+role, and seller company-name requirements. Passwords and tokens are never written
+to browser storage. The token exists only in JavaScript memory and is lost on page
+reload.
 
-No API requests are made by this Day 1 interface. The supplied
-`TenderHaat_Team_Starter_Pack.zip` contains assignment and handoff documents, but
-not the referenced `TenderHaat_Complete_Project.zip`; therefore no existing UI,
-route names, or endpoint contract could be verified against that source.
+HTTP `400`, `401`, `403`, `409`, and `503` responses, malformed successful
+responses, and network failures are presented as explicit form or status messages.
+`503` is expected for registration/login while `AuthAccountGateway` has no
+database-backed implementation, and for logout while `RevokedTokenStore` is
+pending. No successful authentication or end-to-end database flow is claimed
+without a real successful API response.
 
-Future integrations must use the backend's confirmed API contract rather than
-assuming routes from these screen descriptions. In particular:
+## Navigation, accessibility, and authorization
 
-- The backend must enforce identity, role, ownership, tender state, and deadlines;
-  hiding or disabling a frontend control is not authorization.
-- Bid confidentiality and evaluation access must be enforced by server-side
-  authorization, not by client-side view selection.
-- Login, registration, authenticated navigation, API error handling, and real
-  tender/bid data are intentionally deferred until their backend APIs are ready
-  and Day 2 is approved.
+- Header role navigation is shown only after `/me` verifies the signed-in role.
+- Overview workspace cards remain previews and do not authenticate or authorize.
+- Login/register forms, API feedback, and view changes use accessible labels,
+  native input validation, keyboard focus, and live status announcements.
+- Responsive layouts preserve the existing mobile navigation and adapt the
+  authentication card to narrow viewports.
+- Frontend navigation visibility is only a user-interface convenience. The server
+  must enforce identity, role, ownership, tender state, and deadlines on every
+  protected request.
+
+## Remaining integration
+
+Authentication screens and calls are implemented against the published API
+contract. Database-backed account registration, credential verification, and
+token revocation remain blocked on the database layer. Tender listings, creation,
+bidding, evaluation, and approvals are also outside this frontend assignment and
+must use their confirmed backend contracts when implemented.
