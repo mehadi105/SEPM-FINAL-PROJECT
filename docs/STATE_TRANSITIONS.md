@@ -1,120 +1,141 @@
 # TenderHaat — State Transitions, Deadlines & Access Rules
 
-**Module Focus:** Tender Lifecycle, Bid Window Invariants, Role & Ownership Matrix (Roll 2207104)
+**Module Focus:** Tender Lifecycle, Bid Window Invariants, Evaluation Rules & Access Matrix (Roll 2207104)
 
-> **Implementation status:** On the current `develop` branch, route-level role gates are configured in `SecurityConfig.java`, and UTC time is provided by `TimeConfig.java` (`Clock.systemUTC()`). `Tender`, `Bid`, `TenderStateMachine`, and `TenderSpecifications` are **not yet merged** into `develop`; `TenderStateMachine` and `TenderSpecifications` will be implemented in the Day 2 PR (`feature/day2-tender-rules-2207104`) after the Day 2 database schema PR merges.
+> **Implementation status:** On the current `develop` branch, route-level role gates are configured in `SecurityConfig.java`, UTC time is provided by `TimeConfig.java` (`Clock.systemUTC()`), and the database enums/tables (`TenderStatus`, `BidStatus`, `DecisionType`, `V1__init_schema.sql`) are **merged**. `TenderStateMachine` and `TenderSpecifications` are **not yet merged** and will be implemented in the Day 2 PR (`feature/day2-tender-rules-2207104`).
 
 ---
 
-## 1. Tender Lifecycle Overview
+## 1. Tender Lifecycle & Alignment with Merged Schema
 
-The canonical happy-path tender lifecycle is:
+### 1.1 Merged `TenderStatus` Enum vs. Workflow Sub-Stages
+In the merged schema (`V1__init_schema.sql` `chk_tenders_status` and `TenderStatus.java`), `Tender.status` currently defines **5 persistent states**:
+`DRAFT`, `PUBLISHED`, `CLOSED`, `AWARDED`, `CANCELLED`.
+
+Meanwhile, `BidStatus.java` defines **7 bid states** (`SUBMITTED`, `WITHDRAWN`, `UNDER_EVALUATION`, `QUALIFIED`, `DISQUALIFIED`, `AWARDED`, `REJECTED`) and `DecisionType.java` defines **3 approval outcomes** (`APPROVED`, `REJECTED`, `RETURNED`).
+
+Accordingly, evaluation and approval recommendation happen **while `Tender.status == CLOSED`** (using `BidStatus` and `ApprovalDecision` to track evaluation/recommendation progress), unless a future Flyway migration (`V3`) explicitly adds `EVALUATING` and `PENDING_APPROVAL` to `chk_tenders_status` and `TenderStatus`. The diagram and transition table below use the **5 persistent `TenderStatus` states** so they stay 100% consistent with `V1__init_schema.sql` and `BidRepository.findOpenedBidsByTenderId`:
 
 ```text
-DRAFT ──(publish)──> PUBLISHED ──(close after deadline)──> CLOSED
-  │                      │                                    │
-  │ (cancel)             │ (cancel before award)              ▼
-  ▼                      ▼                                EVALUATING <──(reject recommendation)──┐
-CANCELLED            CANCELLED                                │                                  │
-                                                              │ (recommend compliant bid)        │
-                                                              ▼                                  │
-                                                      PENDING_APPROVAL ──────────────────────────┘
-                                                              │
-                                                              │ (approve award)
-                                                              ▼
-                                                           AWARDED
+               (publish)                     (close after deadline)
+  DRAFT ──────────────────────> PUBLISHED ──────────────────────────> CLOSED
+    │                               │                                    │  ▲
+    │ (cancel)                      │ (cancel)            (approve)      │  │ (cancel)
+    ▼                               ▼               ┌────────────────────┘  │
+CANCELLED <───────────────────── CANCELLED <────────┼───────────────────────┘
+    ▲                                               │
+    │                                               ▼
+  (terminal)                                     AWARDED (terminal)
+
+  Inside CLOSED:
+    1. Committee evaluates bids: BidStatus -> UNDER_EVALUATION -> QUALIFIED / DISQUALIFIED
+    2. Committee recommends compliant top bid -> creates pending recommendation / ApprovalDecision workflow
+    3. Buyer decides:
+         - APPROVED -> Tender becomes AWARDED, winning Bid -> AWARDED, others -> REJECTED
+         - REJECTED / RETURNED -> Tender stays CLOSED; committee may update evaluations & re-recommend
 ```
 
-### State Definitions
-| State | Meaning | Public Browse Visibility |
+### 1.2 State Definitions & Public Visibility
+| `TenderStatus` | Meaning | Public Browse Visibility (`GET /api/tenders`) |
 | --- | --- | --- |
-| `DRAFT` | Initial state when a `BUYER` creates a tender. Editable and deletable only by the owning buyer. | Hidden from public and `SELLER` listings. |
-| `PUBLISHED` | Active procurement open for sealed `SELLER` bids until `submissionDeadline`. | Visible to public, `SELLER`, `BUYER`, and `ADMIN`. |
-| `CLOSED` | Submission window has passed (`now >= submissionDeadline`) and owning buyer has closed the tender. Bids can now be opened for evaluation. | Visible (closed status); no new bids accepted. |
-| `EVALUATING` | `ADMIN` committee has begun evaluating opened bids, or a buyer rejected a prior recommendation for re-evaluation. | Visible (status reflects evaluation in progress). |
-| `PENDING_APPROVAL` | `ADMIN` committee has recommended a compliant winning bid; awaiting owning `BUYER` decision. | Visible (awaiting award decision). |
-| `AWARDED` | Owning `BUYER` approved the recommendation; single `Award` record finalized and winner notified. **Terminal state.** | Visible (awarded outcome). |
-| `CANCELLED` | Tender withdrawn before completion by owning `BUYER` (or authorized cancel path). **Terminal state.** | Hidden from active/public browse opportunities. |
+| `DRAFT` | Initial state when a `BUYER` creates a tender. Editable and deletable only by the owning buyer organization. | Hidden (`DRAFT` never returned to public/sellers). |
+| `PUBLISHED` | Active procurement open for sealed `SELLER` bids strictly before `submissionDeadline`. | Visible to public, `SELLER`, `BUYER`, and `ADMIN`. |
+| `CLOSED` | Deadline has passed (`now >= submissionDeadline`) and owning buyer closed the tender. Bids are unsealed for `ADMIN` evaluation and `BUYER` decision. | Visible (closed status; bidding locked). |
+| `AWARDED` | Owning `BUYER` approved a recommendation; single `ContractAward` created and winner notified. **Terminal state.** | Visible (awarded outcome). |
+| `CANCELLED` | Tender withdrawn prior to award by owning `BUYER`. **Terminal state.** | Hidden from active public opportunities (`GET /api/tenders`). |
 
 ---
 
 ## 2. Valid State Transition Matrix
 
-| Current State | Trigger / Action | Next State | Required Role & Ownership | Required Preconditions / Guards |
+| Current `TenderStatus` | Trigger / Action | Next `TenderStatus` | Actor & Ownership | Required Preconditions / Guards |
 | --- | --- | --- | --- | --- |
-| *(none)* | Create tender (`POST /api/tenders`) | `DRAFT` | `BUYER` | Valid title, description, category, positive budget, future `submissionDeadline`, evaluation weights summing to `100`. |
-| `DRAFT` | Publish (`POST /api/tenders/{id}/publish`) | `PUBLISHED` | Owning `BUYER` | Criteria weights sum to `100`; `submissionDeadline` is strictly in the future (UTC `Clock`). |
-| `DRAFT` | Cancel | `CANCELLED` | Owning `BUYER` | Tender has not been published or awarded. |
-| `PUBLISHED` | Close (`POST /api/tenders/{id}/close`) | `CLOSED` | Owning `BUYER` | Current UTC time `>= submissionDeadline` (`Clock.systemUTC()`). Closing before deadline is rejected. |
-| `PUBLISHED` | Cancel | `CANCELLED` | Owning `BUYER` | Tender is not yet `AWARDED`; cancelling blocks new bids and stops award progression. |
-| `CLOSED` | Evaluate first bid (`POST /api/evaluations`) | `EVALUATING` | `ADMIN` | Tender is `CLOSED` (or already `EVALUATING`); target bid belongs to the tender and has not already been evaluated by this workflow rule. |
-| `EVALUATING` | Evaluate remaining bids (`POST /api/evaluations`) | `EVALUATING` | `ADMIN` | Same as above; multiple bids on the same tender can be scored while in `EVALUATING`. |
-| `EVALUATING` | Recommend winner (`POST /api/approvals`) | `PENDING_APPROVAL` | `ADMIN` | Target bid has an evaluation marked `compliant == true`; no active pending approval already exists for the tender. |
-| `PENDING_APPROVAL` | Approve award (`POST /api/approvals/{id}/approve`) | `AWARDED` | Owning `BUYER` | Approval record is pending; tender has no existing `Award` record (unique award per tender). |
-| `PENDING_APPROVAL` | Reject recommendation (`POST /api/approvals/{id}/reject`) | `EVALUATING` | Owning `BUYER` | Rejection reason provided; allows `ADMIN` to re-evaluate or recommend another compliant bid. |
+| *(none)* | Create tender (`POST /api/tenders`) | `DRAFT` | `BUYER` | Valid `tenderCode`, `title`, `description`, `estimatedBudget > 0`, future UTC `submissionDeadline`, valid `buyerOrg`. |
+| `DRAFT` | Update / Delete draft (`PUT` / `DELETE /api/tenders/{id}`) | `DRAFT` / *(deleted)* | Owning `BUYER` | Tender belongs to caller's `buyerOrg` and `status == DRAFT`. |
+| `DRAFT` | Publish (`POST /api/tenders/{id}/publish`) | `PUBLISHED` | Owning `BUYER` | Tender belongs to caller's `buyerOrg`; `submissionDeadline` is strictly in the future (UTC `Clock`). |
+| `DRAFT` | Cancel (`POST /api/tenders/{id}/cancel`) | `CANCELLED` | Owning `BUYER` | Tender belongs to caller's `buyerOrg`; not yet awarded or cancelled. |
+| `PUBLISHED` | Close (`POST /api/tenders/{id}/close`) | `CLOSED` | Owning `BUYER` | Tender belongs to caller's `buyerOrg`; current UTC `Clock.instant() >= submissionDeadline` (cannot close early). |
+| `PUBLISHED` | Cancel (`POST /api/tenders/{id}/cancel`) | `CANCELLED` | Owning `BUYER` | Allowed before or after deadline provided tender is not `AWARDED`/`CANCELLED`; requires non-blank cancellation reason logged to `audit_logs`. |
+| `CLOSED` | Cancel (`POST /api/tenders/{id}/cancel`) | `CANCELLED` | Owning `BUYER` | Allowed prior to `AWARDED` (e.g., if no compliant bids remain or procurement is aborted); requires non-blank cancellation reason in `audit_logs`. |
+| `CLOSED` | Evaluate bid (`POST /api/evaluations` or `PUT /api/evaluations/{id}`) | `CLOSED` | `ADMIN` | Tender is `CLOSED` (not `DRAFT`, `PUBLISHED`, `AWARDED`, or `CANCELLED`); target bid belongs to this tender and is not `WITHDRAWN`. See §2.1 for re-evaluation rules. |
+| `CLOSED` | Recommend compliant winner (`POST /api/approvals`) | `CLOSED` | `ADMIN` | At least one bid is evaluated as `QUALIFIED`; recommended bid is `QUALIFIED`; no pending unresolved recommendation exists. See §2.2 for ranking & tie rules. |
+| `CLOSED` | Approve award (`POST /api/approvals/{id}/approve`) | `AWARDED` | Owning `BUYER` | Tender belongs to caller's `buyerOrg`; valid recommendation exists; no existing `ContractAward` for `tender_id`. Atomically records `ApprovalDecision(APPROVED)`, `ContractAward`, `BidStatus.AWARDED`/`REJECTED`, and `AuditLog`. |
+| `CLOSED` | Reject / Return recommendation (`POST /api/approvals/{id}/reject`) | `CLOSED` | Owning `BUYER` | Tender belongs to caller's `buyerOrg`; non-blank `comments` required. Records `ApprovalDecision(REJECTED`/`RETURNED)` and allows `ADMIN` to update/re-evaluate bids and submit a new recommendation. |
+
+### 2.1 Evaluation & Re-Evaluation Policy (`uq_bid_evaluation_bid_evaluator`)
+`V1__init_schema.sql` enforces `UNIQUE (bid_id, evaluator_id)` on `bid_evaluations`:
+- **Initial Evaluation (`POST /api/evaluations`):** An `ADMIN` evaluator submits `technicalScore`, `financialScore`, `remarks`, and bid qualification (`QUALIFIED` / `DISQUALIFIED`) for a `CLOSED` tender's non-withdrawn bid. A duplicate `POST` for the same `(bid_id, evaluator_id)` is rejected with `409 Conflict`.
+- **Re-Evaluation After Buyer Rejection/Return:** Because `(bid_id, evaluator_id)` is unique, re-evaluation after `DecisionType.REJECTED` or `DecisionType.RETURNED` **updates the existing `BidEvaluation` row in place** (`PUT /api/evaluations/{id}`) and updates the bid's `BidStatus` (`QUALIFIED`/`DISQUALIFIED`) while recording the modification in `audit_logs`. Once `Tender.status` becomes `AWARDED` or `CANCELLED`, all evaluations are permanently immutable (`409 Conflict`).
+
+### 2.2 Compliant Winner Selection, Tie-Breaking & Deviation Rules
+- **Eligibility:** Only bids in `BidStatus.QUALIFIED` (passing compliance and within `estimatedBudget`) may be recommended. `DISQUALIFIED` or `WITHDRAWN` bids cannot be recommended (`400 Bad Request` / `409 Conflict`).
+- **Ranking:** Qualified bids are ranked descending by total evaluation score (computed by the active `BidScoringStrategy`).
+- **Deterministic Tie-Breaking:** If two or more `QUALIFIED` bids have identical total scores, ties are broken in order by:
+  1. Lower `bid.amount` (better price value),
+  2. Higher `technicalScore`,
+  3. Earlier `bid.submittedAt` timestamp (then ascending `bid.id`).
+- **Deviation Justification:** Recommending a `QUALIFIED` bid other than the #1 ranked bid requires a non-blank justification in `ApprovalDecision.comments` (missing justification returns `400 Bad Request`) and is recorded explicitly in `audit_logs`.
+
+### 2.3 Cancellation Effects on Existing Bids & Confidentiality
+- **Existing Bids:** When a tender transitions to `CANCELLED` (from `DRAFT`, `PUBLISHED`, or `CLOSED`), any existing `SUBMITTED`, `UNDER_EVALUATION`, or `QUALIFIED` bids are marked `REJECTED` (non-awardable) and no new bids, edits, withdrawals, evaluations, recommendations, or contract awards are permitted.
+- **Post-Cancellation Confidentiality:** Cancelling a `PUBLISHED` tender **does not unseal** supplier bids. `BidRepository.findOpenedBidsByTenderId` intentionally restricts opened-bid queries to `CLOSED` and `AWARDED` only — never `CANCELLED`. If a tender is cancelled before closing, buyer and competitor users remain blocked (`403 Forbidden`) from viewing submitted bid amounts and technical proposals; only the owning `SELLER` can view their own historical bid via `/api/bids/mine`.
 
 ---
 
 ## 3. Illegal Transitions (Must Be Rejected)
 
-`TenderStateMachine` (and service guards) must reject any transition not explicitly permitted above with `409 Conflict` (state conflict) or `400 Bad Request` (precondition violation), and `403 Forbidden` for role/ownership violations:
+`TenderStateMachine` and service guards must reject every transition not listed in §2 with `409 Conflict` (state conflict), `400 Bad Request` (validation/precondition failure), or `403 Forbidden` (role/ownership failure):
 
-- **Skipping lifecycle stages:**
-  - `DRAFT -> CLOSED`, `DRAFT -> EVALUATING`, `DRAFT -> PENDING_APPROVAL`, `DRAFT -> AWARDED` (cannot skip `PUBLISHED` and closing).
-  - `PUBLISHED -> EVALUATING`, `PUBLISHED -> PENDING_APPROVAL`, `PUBLISHED -> AWARDED` (bids cannot be evaluated or awarded while bidding is open).
-  - `CLOSED -> PENDING_APPROVAL` or `CLOSED -> AWARDED` (must pass through `EVALUATING` with a compliant evaluated bid).
-- **Mutating locked tenders:**
-  - Editing (`PUT /api/tenders/{id}`) or deleting (`DELETE /api/tenders/{id}`) a tender once it leaves `DRAFT` (`PUBLISHED`, `CLOSED`, `EVALUATING`, `PENDING_APPROVAL`, `AWARDED`, `CANCELLED`) must return `409 Conflict`.
-- **Reopening or reverting terminal states:**
-  - Any transition out of `AWARDED` (including re-opening, re-evaluating, cancelling, or issuing a second award) is forbidden (`409 Conflict`).
-  - Any transition out of `CANCELLED` (`CANCELLED -> DRAFT`, `CANCELLED -> PUBLISHED`, `CANCELLED -> CLOSED`, etc.) is forbidden (`409 Conflict`).
-- **Premature closing:**
-  - Calling `POST /api/tenders/{id}/close` while `PUBLISHED` and `Clock.instant().isBefore(submissionDeadline)` must fail (`400 Bad Request` or `409 Conflict`) so a buyer cannot cut off bidding early to peek at sealed bids.
-- **Repeat approval decisions:**
-  - Approving or rejecting an already decided approval record (`APPROVED` / `REJECTED`) must fail (`409 Conflict`).
+- **Skipping lifecycle stages:** `DRAFT -> CLOSED`, `DRAFT -> AWARDED`, and `PUBLISHED -> AWARDED` are illegal (`409 Conflict`).
+- **Premature closing:** `POST /api/tenders/{id}/close` while `PUBLISHED` and `Clock.instant().isBefore(submissionDeadline)` must fail (`400 Bad Request` or `409 Conflict`).
+- **Mutating non-draft tenders:** `PUT /api/tenders/{id}` or `DELETE /api/tenders/{id}` when `status != DRAFT` must return `409 Conflict`.
+- **Terminal state immutability:**
+  - Any transition out of `AWARDED` (including `AWARDED -> CANCELLED`, `AWARDED -> CLOSED`, re-evaluation, or issuing a second `ContractAward`) is forbidden (`409 Conflict`).
+  - Any transition out of `CANCELLED` (reopening to `DRAFT`, `PUBLISHED`, `CLOSED`, or `AWARDED`) is forbidden (`409 Conflict`).
+- **Evaluating or approving outside `CLOSED`:** Evaluating bids or creating/deciding approvals while `status` is `DRAFT`, `PUBLISHED`, `AWARDED`, or `CANCELLED` is rejected (`409 Conflict`).
 
 ---
 
-## 4. Bid Deadlines & Sealed-Bid Confidentiality Rules
+## 4. Bid Deadlines, Withdrawal/Resubmission & Sealed-Bid Rules
 
-1. **UTC Time Authority:** All deadline checks must compare against `Clock.systemUTC()` (injected from `TimeConfig`), never client-supplied timestamps or uninjected `Instant.now()`.
-2. **Submission Window (`POST /api/bids`):**
-   - Allowed **only** when tender status is `PUBLISHED` **and** `now < submissionDeadline`.
-   - Rejected if the tender is `DRAFT`, `CLOSED`, `EVALUATING`, `PENDING_APPROVAL`, `AWARDED`, or `CANCELLED`, or if `now >= submissionDeadline`.
-3. **Edit & Withdrawal Window (`PUT /api/bids/{id}`, `DELETE /api/bids/{id}`):**
-   - Allowed **only** for the owning `SELLER`, while the tender is still `PUBLISHED` and `now < submissionDeadline`.
-   - Once the deadline expires or the tender is closed, supplier bids are frozen.
-4. **One Bid per Supplier per Tender:**
-   - Enforced at both the service validation layer and database unique constraint `(tender_id, seller_id)`; duplicate attempts return `409 Conflict`.
-5. **Budget & Input Invariants:**
-   - Bid `amount` must be positive and `<= tender.budget` (exceeding budget returns `400 Bad Request`).
-6. **Sealed-Bid Opening Barrier (`GET /api/bids/tender/{tenderId}`):**
-   - Before `CLOSED` (i.e., while `DRAFT` or `PUBLISHED`, or before `submissionDeadline`), requests by a `BUYER` or `ADMIN` to inspect tender bids must return `403 Forbidden`.
-   - Before closing, only the authenticated `SELLER` who owns a specific bid may read their own bid via `GET /api/bids/mine` (or own bid detail). Competitors' bids are always `403 Forbidden` to other sellers.
-   - After `CLOSED` (and deadline passed), the owning `BUYER` and `ADMIN` committee may open and inspect bids for that tender.
+1. **UTC Time Authority:** All deadline checks compare against `Clock.systemUTC()` (`TimeConfig`), never client-supplied timestamps.
+2. **Submission Window (`POST /api/bids`):** Allowed only when `tender.status == PUBLISHED`, `now < submissionDeadline`, `amount > 0` and `amount <= tender.estimatedBudget`, and caller's supplier `Organization` is distinct from `tender.buyerOrg`.
+3. **Withdrawal & Resubmission Model (`uq_bid_tender_supplier`):**
+   - `V1__init_schema.sql` enforces `UNIQUE (tender_id, supplier_org_id)` on `bids`, and `BidStatus` includes `WITHDRAWN`.
+   - **Withdrawal (`DELETE /api/bids/{id}`):** Allowed only for the owning `SELLER` while `tender.status == PUBLISHED` and `now < submissionDeadline`. Rather than hard-deleting the row (which would break audit history), withdrawal transitions `bid.status` to `WITHDRAWN`.
+   - **Resubmission before deadline:** Permitted **only** while `tender.status == PUBLISHED` and `now < submissionDeadline`. Because `(tender_id, supplier_org_id)` is unique in `bids`, resubmission **reactivates and updates the existing `WITHDRAWN` row** (`WITHDRAWN -> SUBMITTED` with new `amount`, `technicalProposal`, and timestamp) instead of inserting a duplicate row. Attempting to submit a second bid while an active (`SUBMITTED`) bid exists returns `409 Conflict`.
+   - **Post-deadline / closed freeze:** At or after `submissionDeadline`, or once `tender.status != PUBLISHED`, `SUBMITTED` bids cannot be edited or withdrawn and `WITHDRAWN` bids cannot be reactivated (`409 Conflict`).
+4. **Sealed-Bid Confidentiality:**
+   - While `tender.status` is `DRAFT` or `PUBLISHED` (or `now < submissionDeadline`), `GET /api/bids/tender/{tenderId}` must return `403 Forbidden` to `BUYER`, `ADMIN`, and `SELLER`.
+   - Before closing, only the authenticated `SELLER` belonging to `bid.supplierOrg` may view their own bid via `GET /api/bids/mine`.
+   - After `CLOSED` (and `now >= submissionDeadline`) or `AWARDED`, `ADMIN` and the owning `BUYER` may open bids via `BidRepository.findOpenedBidsByTenderId`. `CANCELLED` tenders never expose bids if cancelled before closing.
 
 ---
 
-## 5. Role Restrictions & Ownership Matrix
+## 5. Role Restrictions, `SecurityConfig` Enforcement & Ownership Matrix
 
-| Operation / Resource | Anonymous | `BUYER` (Owner) | `BUYER` (Other Org) | `SELLER` (Own Bid) | `SELLER` (Other) | `ADMIN` |
+> **Security note:** Several planned routes (`/api/tenders/*/close`, `/api/tenders/*/cancel`, `/api/bids/tender/*`, `/api/evaluations/tender/*`, `/api/awards/**`, `/api/audit/**`) currently fall through to `.requestMatchers("/api/**").authenticated()` in `SecurityConfig.java`. Each controller PR **must** pair explicit `SecurityConfig` / `@PreAuthorize` role gates with service-level organization ownership and state/deadline checks below.
+
+| Operation / Endpoint | Anonymous | `BUYER` (Owner Org) | `BUYER` (Other Org) | `SELLER` (Own Bid/Org) | `SELLER` (Other Org) | `ADMIN` |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Self-register (`POST /api/auth/register`) | Allowed (`BUYER`/`SELLER` only) | — | — | — | — | Blocked (`403`) |
-| Browse active public tenders (`GET /api/tenders`) | Allowed | Allowed | Allowed | Allowed | Allowed | Allowed |
-| View `DRAFT` or `CANCELLED` tender detail | Denied (`403`/`404`) | Allowed | Denied (`403`) | Denied (`403`) | Denied (`403`) | Restricted |
-| Create / edit / delete `DRAFT` tender | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
-| Publish or close tender | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
-| Submit / update / withdraw bid (before deadline) | `401` | `403` | `403` | Allowed | Denied (`403`) | `403` |
-| View tender bids **before** closing (`GET /api/bids/tender/{id}`) | `401` | Denied (`403`) | Denied (`403`) | Use `/api/bids/mine` | Denied (`403`) | Denied (`403`) |
-| View tender bids **after** closing | `401` | Allowed | Denied (`403`) | Own bid only | Denied (`403`) | Allowed |
-| Evaluate bids & recommend winner | `401` | `403` | `403` | `403` | `403` | Allowed (when `CLOSED`/`EVALUATING`) |
-| Approve or reject pending recommendation | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
-| View tender audit log (`GET /api/audit/tender/{id}`) | `401` | Allowed | Denied (`403`) | `403` | `403` | Allowed |
+| Self-register (`POST /api/auth/register`) | `BUYER`/`SELLER` only | — | — | — | — | Blocked (`403`) |
+| Browse public tenders (`GET /api/tenders`) | Allowed (excludes `DRAFT`/`CANCELLED`) | Allowed | Allowed | Allowed | Allowed | Allowed |
+| View `DRAFT` or `CANCELLED` tender (`GET /api/tenders/{id}`) | Denied (`403`/`404`) | Allowed | Denied (`403`) | Denied (`403`) | Denied (`403`) | Allowed for oversight (`CANCELLED` bids stay sealed) |
+| Create/edit/delete `DRAFT` tender | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
+| Publish, close (`>= deadline`), or cancel pre-award tender | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
+| Submit/update/withdraw/reactivate bid (before deadline) | `401` | `403` | `403` | Allowed | Denied (`403`) | `403` |
+| View own bids (`GET /api/bids/mine`) | `401` | `403` | `403` | Allowed | Denied (`403`) | `403` |
+| View tender bids **before** closing (`GET /api/bids/tender/{id}`) | `401` | Denied (`403`) | Denied (`403`) | Denied (`403`) | Denied (`403`) | Denied (`403`) |
+| View tender bids **after** `CLOSED`/`AWARDED` | `401` | Allowed | Denied (`403`) | Own bid only (`/mine`) | Denied (`403`) | Allowed |
+| Evaluate/re-evaluate bids & recommend winner (`CLOSED` only) | `401` | `403` | `403` | `403` | `403` | Allowed |
+| Approve or reject/return recommendation (`CLOSED` only) | `401` | Allowed | Denied (`403`) | `403` | `403` | `403` |
+| View tender audit log (`GET /api/audit/tender/{id}`) | `401` | Allowed (pre-closing bid details redacted) | Denied (`403`) | `403` | `403` | Allowed (pre-closing bid details redacted) |
+| View dashboard (`GET /api/dashboard/**`) | `401` | Own org stats (no open-bid prices) | Own org stats only | Own org stats only | Own org stats only | System-wide (no open-bid amounts) |
 
 ---
 
 ## 6. Day 2 Implementation Boundary (Roll 2207104)
 
-Per the team's Day 2 merge order (`DAY2_HANDOFF_AND_REVIEW.md`):
-1. **Prerequisite:** Wait for the Day 2 database schema PR (`1707055`) to merge into `develop` (delivering `Tender`, `Bid`, `TenderStatus`, `EvaluationMethod`, repositories, and Flyway migration).
-2. **Next PR (`feature/day2-tender-rules-2207104`):** Implement `src/main/java/com/tenderhaat/pattern/TenderStateMachine.java` and `src/main/java/com/tenderhaat/pattern/TenderSpecifications.java` along with unit tests covering legal/illegal transitions and specification filtering, then submit a reviewed PR into `develop`.
+With PR #7 (`feature/day2-db-schema-1707055`) merged into `develop`, once this Day 1 documentation PR merges and the lead approves Day 2:
+1. Create a new branch `feature/day2-tender-rules-2207104` off `develop`.
+2. Implement `src/main/java/com/tenderhaat/pattern/TenderStateMachine.java` and `src/main/java/com/tenderhaat/pattern/TenderSpecifications.java` aligned with `Tender`, `TenderStatus`, `TenderRepository`, and `Clock` (`TimeConfig`), plus comprehensive unit tests.

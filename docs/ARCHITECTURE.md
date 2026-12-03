@@ -1,97 +1,124 @@
 # TenderHaat — Backend Architecture & Design Patterns
 
-**Module Focus:** Layered Spring Boot Architecture & Pattern Justification (Roll 2207104)
+**Module Focus:** Layered Spring Boot Architecture, Security Boundaries, Concurrency & Pattern Justification (Roll 2207104)
 
-> **Implementation honesty note:** On the current `develop` branch, only the Spring Boot skeleton, environment configuration, static UI preview shell, exception handling (`ApiException`, `GlobalExceptionHandler`), `TimeConfig`, and the stateless JWT/BCrypt auth foundation (`com.tenderhaat.auth`, `SecurityConfig`, `AuthController`) are merged. The domain entities, repositories, Flyway schema, procurement controllers/services, and the design-pattern classes documented below are **planned architecture** to be merged in Day 2 and subsequent feature PRs.
+> **Implementation status note:** On the current `develop` branch, the Spring Boot skeleton, environment configuration, static UI preview shell, exception handling (`ApiException`, `GlobalExceptionHandler`), `TimeConfig`, stateless JWT/BCrypt auth foundation (`com.tenderhaat.auth`, `SecurityConfig`, `AuthController`), and Flyway/JPA persistence schema (`V1__init_schema.sql`, `V2__seed_roles.sql`, `com.tenderhaat.domain.model.*`, `com.tenderhaat.domain.repository.*`) are **merged**. Concrete auth persistence adapters (`AuthAccountGateway`, `RevokedTokenStore`), admin bootstrap, procurement controllers/services, and the design-pattern classes documented in §2 are **planned architecture** to be merged in upcoming PRs. See [API_CONTRACT.md](API_CONTRACT.md) and [AUTH_API_CONTRACT.md](AUTH_API_CONTRACT.md) for current endpoint contracts.
 
 ---
 
 ## 1. Layered Application Architecture
 
-TenderHaat follows a standard Spring Boot layered architecture with explicit boundaries between HTTP transport, security, business rules, and persistence:
+TenderHaat follows a layered Spring Boot architecture separating HTTP transport and security, business rules and design patterns, and relational persistence:
 
 ```text
 +-------------------------------------------------------------------+
 | Presentation & Security Layer                                     |
-|  - Static UI Shell (src/main/resources/static/*)                  |
-|  - SecurityConfig + JwtAuthenticationFilter (stateless Bearer JWT)|
-|  - REST Controllers (/api/auth [merged], /api/tenders, /api/bids, |
-|    /api/evaluations, /api/approvals, /api/awards, /api/audit,     |
-|    /api/notifications [planned])                                  |
-|  - GlobalExceptionHandler + Bean Validation (@Valid DTOs)         |
+|  - Static UI Shell (src/main/resources/static/*) [merged]         |
+|  - SecurityConfig + JwtAuthenticationFilter [merged]              |
+|  - REST Controllers:                                              |
+|    * AuthController (/api/auth/*) [merged]                        |
+|    * Planned: TenderController, BidController, EvaluationController,|
+|      ApprovalController, AwardController, AuditController,        |
+|      NotificationController, DashboardController                  |
+|  - GlobalExceptionHandler + Bean Validation (@Valid DTOs) [merged]|
 +-------------------------------------------------------------------+
                                   |
                                   v
 +-------------------------------------------------------------------+
 | Service & Domain Rules Layer                                      |
 |  - AuthService [merged]                                           |
-|  - Planned: TenderService, BidService, EvaluationService,         |
-|    ApprovalService, AwardService, AuditService, NotificationService|
+|  - Planned Services: TenderService, BidService, EvaluationService,|
+|    ApprovalService, AuditService, NotificationService,            |
+|    DashboardService                                               |
 |  - Planned Patterns (com.tenderhaat.pattern.*):                   |
 |    TenderStateMachine, TenderSpecifications, BidValidationChain,  |
-|    EvaluationStrategy + Factory, Domain Event Observers           |
+|    BidScoringStrategy + Factory, Domain Event Observers           |
 +-------------------------------------------------------------------+
                                   |
                                   v
 +-------------------------------------------------------------------+
 | Persistence Boundary & Data Layer                                 |
-|  - AuthAccountGateway, RevokedTokenStore [interfaces merged]      |
-|  - Planned: Spring Data JPA Repositories + JpaSpecificationExecutor|
-|  - Planned: JPA Entities (@Version optimistic locking)            |
-|  - Planned: Flyway SQL Migrations (V1__init.sql) -> PostgreSQL 16 |
+|  - Gateway Interfaces: AuthAccountGateway, RevokedTokenStore      |
+|    [merged interfaces; concrete DB adapters pending]              |
+|  - JPA Entities (com.tenderhaat.domain.model.*) [merged]          |
+|  - Spring Data JPA Repositories [merged]                          |
+|    (+ JpaSpecificationExecutor<Tender> planned for filtering)     |
+|  - Flyway Migrations (V1__init_schema.sql, V2__seed_roles.sql)   |
+|    -> PostgreSQL 16 [merged]                                      |
 +-------------------------------------------------------------------+
 ```
 
 ### Cross-Cutting Infrastructure Already Merged on `develop`
-- **Security & RBAC (`SecurityConfig.java`, `SecurityRoles.java`):** Enforces stateless sessions (`SessionCreationPolicy.STATELESS`), `BCryptPasswordEncoder(12)`, strict CSP headers, and route-level access rules for `ADMIN`, `BUYER`, and `SELLER`, returning sanitized JSON errors via `RestAuthenticationEntryPoint` (`401`) and `RestAccessDeniedHandler` (`403`).
-- **Time Consistency (`TimeConfig.java`):** Exposes a single `Clock.systemUTC()` bean so deadline comparisons, JWT expiration, and state closing checks remain consistent and deterministically testable with fixed clocks.
-- **Unified Error Mapping (`ApiException.java`, `GlobalExceptionHandler.java`):** Maps validation errors (`400`), auth failures (`401`/`403`), missing records (`404`), database constraint or optimistic-locking conflicts (`409`), and pending persistence gateways (`503`) to the `Problem` JSON record without leaking stack traces.
+- **Security & RBAC (`SecurityConfig.java`, `SecurityRoles.java`):** Enforces stateless sessions (`SessionCreationPolicy.STATELESS`), `BCryptPasswordEncoder(12)`, strict CSP headers, and route-level access rules, returning sanitized JSON errors via `RestAuthenticationEntryPoint` (`401`) and `RestAccessDeniedHandler` (`403`).
+- **Time Consistency (`TimeConfig.java`):** Exposes `Clock.systemUTC()` so deadline comparisons, JWT expiration, and tender closing checks stay consistent and deterministically testable.
+- **Unified Error Mapping (`ApiException.java`, `GlobalExceptionHandler.java`):** Maps validation errors (`400`), auth failures (`401`/`403`), missing records (`404`), database constraint or optimistic-locking conflicts (`409`), and pending persistence adapters (`503`) to `GlobalExceptionHandler.Problem` without leaking stack traces.
 
 ---
 
 ## 2. Intended Design Patterns (Planned — Not Yet Merged)
 
-Each pattern below is selected to solve a concrete procurement domain problem without over-engineering. None of these pattern classes exist on `develop` yet; `TenderStateMachine` and `TenderSpecifications` are scheduled first in `feature/day2-tender-rules-2207104` after the schema PR merges.
+None of the pattern classes below exist on `develop` yet. `TenderStateMachine` and `TenderSpecifications` are scheduled for the Day 2 PR (`feature/day2-tender-rules-2207104`).
 
 ### 2.1 State Pattern — `TenderStateMachine`
-- **Target Package:** `com.tenderhaat.pattern.TenderStateMachine` (Day 2 deliverable)
-- **Problem Solved:** Tender actions (`publish`, `close`, `startEvaluation` / `evaluate`, `submitForApproval`, `approve`, `reject`, `cancel`) are only legal in specific lifecycle states. Scattering `if (tender.getStatus() == ...)` checks across `TenderService`, `BidService`, `EvaluationService`, and `ApprovalService` makes illegal transitions easy to miss and hard to audit.
-- **Intended Design:** Model legal transitions explicitly per `TenderStatus` (`DRAFT`, `PUBLISHED`, `CLOSED`, `EVALUATING`, `PENDING_APPROVAL`, `AWARDED`, `CANCELLED`). Each transition validates preconditions (such as state eligibility and deadline checks) and either returns/applies the next valid state or throws `ApiException.conflict(...)` / `ApiException.badRequest(...)`.
-- **Verification Target:** Unit-tested for every allowed transition, rejection loop (`PENDING_APPROVAL -> EVALUATING`), cancellation rule, and terminal/illegal transition rejection.
+- **Target Class:** `com.tenderhaat.pattern.TenderStateMachine` (Day 2 deliverable)
+- **Problem Solved:** Tender actions (`publish`, `close`, `cancel`, `evaluate`, `recommend`, `approve`, `reject`) are only legal in specific lifecycle states. Scattering status `if/else` checks across multiple services makes invalid transitions easy to miss.
+- **Intended Design:** Centralize legal transitions and precondition checks for `TenderStatus` (currently `DRAFT`, `PUBLISHED`, `CLOSED`, `AWARDED`, `CANCELLED` in `V1__init_schema.sql`; see [STATE_TRANSITIONS.md](STATE_TRANSITIONS.md) regarding evaluation/approval sub-states). Invalid transitions throw `ApiException.conflict(...)` or `ApiException.badRequest(...)`.
+- **Verification Target:** Unit-tested for every legal transition, rejection/re-evaluation rule, cancellation rules, and terminal/illegal transitions.
 
 ### 2.2 Specification Pattern — `TenderSpecifications`
-- **Target Package:** `com.tenderhaat.pattern.TenderSpecifications` (Day 2 deliverable)
-- **Problem Solved:** Tender browsing and dashboard queries combine several optional filters (status visibility for anonymous/seller vs buyer owner, category, search keyword, budget bounds, closing deadline window). Writing separate Spring Data derived query methods for every filter combination leads to repository method explosion.
-- **Intended Design:** Implement composable `org.springframework.data.jpa.domain.Specification<Tender>` predicates in `TenderSpecifications` executed via `JpaSpecificationExecutor<Tender>`. Public browse predicates explicitly exclude `DRAFT` and `CANCELLED` tenders, while buyer dashboard queries filter by `ownerId`.
-- **Verification Target:** Unit/repository tests confirming public specifications hide drafts and cancelled tenders and compose filters cleanly.
+- **Target Class:** `com.tenderhaat.pattern.TenderSpecifications` (Day 2 deliverable; requires `TenderRepository` to also extend `JpaSpecificationExecutor<Tender>`)
+- **Problem Solved:** Tender browsing and buyer dashboards combine optional filters (public visibility, `buyerOrg` ownership, status, search keyword, budget bounds, deadline window) without combinatorial repository method explosion.
+- **Intended Design:** Compose `Specification<Tender>` predicates cleanly. Public browse specifications strictly exclude `DRAFT` and `CANCELLED` tenders (`status NOT IN (DRAFT, CANCELLED)`), whereas buyer-owned dashboard specifications scope by `buyerOrg.id`.
 
-### 2.3 Chain of Responsibility — Bid Submission & Edit Validation Pipeline
-- **Target Area:** `com.tenderhaat.pattern` / `BidService` (planned after schema & core tender PRs)
-- **Problem Solved:** Submitting or updating a supplier bid requires multiple independent checks (actor is `SELLER` and not the tender's `BUYER`, tender is `PUBLISHED`, current UTC time is strictly before `submissionDeadline`, no duplicate active bid exists for `(tender_id, seller_id)`, bid amount is positive and within `tender.budget`, delivery days and proposal fields are valid). A monolithic validator method becomes rigid and difficult to test case-by-case.
-- **Intended Design:** Define a lightweight `BidValidationHandler` interface (or ordered list of validators) where each step checks one invariant and either short-circuits with `ApiException` (`400`, `403`, or `409`) or delegates to the next handler in the chain.
-- **Verification Target:** Unit tests verifying short-circuiting on the first failing rule (e.g., expired window, over-budget amount, duplicate bid) without invoking downstream steps.
+### 2.3 Chain of Responsibility — Bid Validation Pipeline
+- **Target Area:** `com.tenderhaat.pattern` / `BidService` (planned)
+- **Problem Solved:** Bid submission, update, and reactivation require ordered independent checks: actor has `SELLER` role and belongs to a supplier `Organization` distinct from `tender.buyerOrg`, tender is `PUBLISHED`, UTC `Clock.instant()` is strictly before `submissionDeadline`, `amount > 0` and `amount <= tender.estimatedBudget`, and no conflicting active bid exists for `(tender_id, supplier_org_id)`.
+- **Intended Design:** Ordered `BidValidationHandler` chain that validates one invariant per step and short-circuits immediately with `ApiException` (`400`, `403`, or `409`).
 
-### 2.4 Strategy & Factory Patterns — Bid Evaluation Scoring
+### 2.4 Strategy & Factory Patterns — Evaluation Scoring
 - **Target Area:** `com.tenderhaat.pattern` / `EvaluationService` (planned)
-- **Problem Solved:** Reference payloads (`TenderHaat.postman_collection.json`, `TEST_PLAN.md`) configure tenders with an `evaluationMethod` such as `WEIGHTED_SCORE` (using `priceWeight`, `technicalWeight`, `experienceWeight`, `deliveryWeight` summing to 100 and `targetDeliveryDays`) or `LOWEST_PRICE` (with compliance/threshold verification). Hardcoding switch statements inside `EvaluationService` couples service orchestration to scoring math.
+- **Problem Solved:** Tenders may evaluate compliant bids under different methods (e.g., `WEIGHTED_SCORE` combining technical, financial/price, experience, and delivery criteria vs. `LOWEST_PRICE` compliance ranking). Note that `V1__init_schema.sql` currently stores `technical_score` and `financial_score` on `bid_evaluations`, so any additional evaluation-method columns on `tenders` will be added via a Flyway migration if required by the evaluation PR.
 - **Intended Design:**
-  - **Strategy:** Define a `BidScoringStrategy` interface computing a normalized score from a `Tender`, `Bid`, and committee evaluation input (`technicalScore`, `compliant`). Provide concrete implementations for `WeightedScoreStrategy` (evaluating all four weighted components) and `LowestPriceStrategy` (ranking compliant bids by price).
-  - **Factory:** Define a `ScoringStrategyFactory` that selects and returns the matching `BidScoringStrategy` implementation based on the tender's `EvaluationMethod` enum, failing fast on unsupported methods.
-- **Verification Target:** Unit tests (matching the planned 9 pattern tests in `docs/TEST_PLAN.md`, including the 4-component weighted score calculation expecting `80.00`).
+  - **Strategy (`BidScoringStrategy`):** Computes comparable total score and compliance eligibility for a bid.
+  - **Factory (`ScoringStrategyFactory`):** Resolves the concrete strategy for the tender's evaluation method and fails fast on unsupported methods.
 
-### 2.5 Observer Pattern — Procurement Audit & Notifications
-- **Target Area:** Domain events + Spring `@EventListener` / `@TransactionalEventListener` (planned)
-- **Problem Solved:** Key lifecycle events (tender published, tender closed, bid submitted, recommendation submitted, award approved/rejected) must record rows in the audit log (`/api/audit/tender/{id}`) and notify affected participants (`/api/notifications`, such as the winning supplier on award). Calling `AuditService` and `NotificationService` directly inside every transition method tightly couples core state transitions to secondary side effects.
-- **Intended Design:** Publish typed domain events (e.g., `TenderTransitionedEvent`, `BidSubmittedEvent`, `AwardApprovedEvent`) via Spring's `ApplicationEventPublisher`. Dedicated observer listeners subscribe to these events to persist audit trail entries and user notifications cleanly.
+### 2.5 Observer Pattern — Audit Logging & Notifications
+- **Target Area:** Domain events + Spring event listeners (planned)
+- **Problem Solved:** Lifecycle actions (tender created/published/closed/cancelled, bid submitted/withdrawn, evaluation updated, recommendation decided, contract awarded) must produce `AuditLog` entries and participant notifications without coupling every service method directly to `NotificationService`.
+- **Intended Design & Rollback / Duplicate-Delivery Semantics:**
+  - **Mandatory Audit Logs (Synchronous / Same Transaction):** Critical audit persistence (`AuditLog`) must participate in the caller's `@Transactional` boundary (e.g., synchronous `@EventListener` or direct transactional write inside `ApprovalService`/`TenderService`). If audit persistence fails, the entire state change rolls back so no unaudited award or transition can commit.
+  - **Notifications (Post-Commit & Idempotent):** User notifications (such as notifying the winning supplier after `AWARDED`) must use `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` so rolled-back actions never dispatch phantom notifications. To prevent duplicate delivery under retries, notification persistence should enforce an idempotency key (e.g., `(event_type, entity_type, entity_id, recipient_user_id)`) and isolate delivery errors from reverting an already-committed award.
 
 ---
 
-## 3. Data Integrity, Concurrency, and Trust Boundaries
+## 3. Security Controls, Authorization Gaps & Transaction Strategy
 
-- **Concurrency & Uniqueness:**
-  - `Tender` and `Bid` entities will carry JPA `@Version` optimistic locking fields; `GlobalExceptionHandler` already maps `ObjectOptimisticLockingFailureException` and `DataIntegrityViolationException` to HTTP `409 Conflict`.
-  - Database unique constraints on `(tender_id, seller_id)` for bids and `(tender_id)` for awards prevent duplicate bids or double awards under concurrent requests.
-- **Sealed-Bid Confidentiality Enforcement:**
-  - Server-side authorization in `BidService` / controllers must verify both role (`ADMIN` or owning `BUYER`) and tender state/deadline before returning `/api/bids/tender/{tenderId}`. UI disabling alone is never treated as a security control.
-- **Database Isolation:**
-  - `application.yml` targets PostgreSQL on port `5432` (`tenderhaat`), while `application-test.yml` isolates tests onto port `5433` (`tenderhaat_test`) with Flyway (`classpath:db/migration`) and `hibernate.ddl-auto: validate`.
+### 3.1 Closing `SecurityConfig` Route Gaps & Service-Level Checks
+In the merged `SecurityConfig.java`:
+- Explicit role matchers exist for `/api/auth/register` & `/api/auth/login` (`permitAll`), `GET /api/tenders` & `GET /api/tenders/*` (`permitAll`), `GET /api/tenders/mine` (`BUYER`), `POST /api/tenders`, `POST /api/tenders/*/publish`, `PUT`/`DELETE /api/tenders/**` (`BUYER`), `POST`/`PUT`/`DELETE /api/bids/**` & `GET /api/bids/mine` (`SELLER`), `POST`/`PUT`/`DELETE /api/evaluations/**` (`ADMIN`), `POST /api/approvals` (`ADMIN`), and `GET /api/approvals/pending`, `POST /api/approvals/*/approve`, `POST /api/approvals/*/reject` (`BUYER`).
+- **Routes currently falling through to `.requestMatchers("/api/**").authenticated()` in `SecurityConfig.java`:**
+  - `POST /api/tenders/*/close` and `POST /api/tenders/*/cancel` — **must** be restricted to `BUYER` in `SecurityConfig` (`hasRole(BUYER)`) plus service-level check verifying `tender.buyerOrg.id == currentUser.organization.id`.
+  - `GET /api/bids/tender/*` and `GET /api/bids/*` — **must** enforce role + state/ownership checks (`ADMIN` or owning `BUYER` only when `tender.status` is `CLOSED` or `AWARDED` and deadline has passed; owning `SELLER` only for their own bid).
+  - `GET /api/evaluations/tender/*` — **must** restrict to `ADMIN` or owning `BUYER` (and only when `tender.status` is `CLOSED` or `AWARDED`).
+  - `GET /api/awards/tender/*` — authenticated access after `AWARDED` (public/participant visibility per policy).
+  - `GET /api/audit/tender/*` — **must** restrict to `ADMIN` or owning `BUYER` (`403 Forbidden` for `SELLER` and unrelated buyers).
+  - `GET /api/notifications/**` and `GET /api/dashboard/**` — scoped strictly to the authenticated principal/organization.
+
+### 3.2 Public Visibility & Indirect Bid Disclosure Prevention
+- **Draft & Cancelled Isolation:** Because `GET /api/tenders` and `GET /api/tenders/*` are `permitAll()` in `SecurityConfig`, `TenderService` and `TenderSpecifications` must filter out `DRAFT` and `CANCELLED` tenders on public list queries and enforce ownership (`403`/`404` for unauthorized callers) on single-tender detail lookups.
+- **Preventing Indirect Disclosure Before Closing:** While a tender is `DRAFT` or `PUBLISHED` (or before `submissionDeadline`), no endpoint may expose competitor bid existence, counts, amounts, or proposals:
+  - `AuditLog.details` for pre-closing bid actions (`BID_SUBMITTED`, `BID_UPDATED`, `BID_WITHDRAWN`) must **never** store bid amounts, technical proposal excerpts, or ranking hints.
+  - `GET /api/audit/tender/{id}` must not be readable by competing sellers and must withhold or redact supplier-identifying bid events from buyers prior to `CLOSED`.
+  - Evaluation views (`GET /api/evaluations/tender/{id}`) are blocked until the tender is `CLOSED` and deadline passed.
+  - Dashboard endpoints (`GET /api/dashboard/**`) must return aggregate counts scoped only to the caller's own organization (e.g., never revealing bidder counts or price ranges on open tenders to buyers or rival sellers).
+
+### 3.3 Transactions, Locking & Atomicity
+- **Database Constraints Already Merged (`V1__init_schema.sql`):**
+  - `uq_bid_tender_supplier` on `bids(tender_id, supplier_org_id)` prevents duplicate supplier bid rows.
+  - `uq_bid_evaluation_bid_evaluator` on `bid_evaluations(bid_id, evaluator_id)` enforces one evaluation row per evaluator per bid.
+  - `uq_contract_awards_tender` and `uq_contract_awards_winning_bid` enforce at most one contract award per tender and bid.
+  - `GlobalExceptionHandler` already maps `DataIntegrityViolationException` and `ObjectOptimisticLockingFailureException` to `409 Conflict`.
+- **Required Concurrency & Locking Strategy for Services (Planned):**
+  - *Note on current schema:* `Tender` and `Bid` in `V1__init_schema.sql` do not yet include a `version` column (`@Version`). Future service PRs should either add `@Version` via Flyway `V3` or lock the parent `Tender` row pessimistically.
+  - **Concurrent Bid Submission vs. Tender Closing:** Both `BidService` (submit/update/withdraw/reactivate) and `TenderService.close(...)` must execute inside `@Transactional` methods that acquire a **pessimistic write lock** (`PESSIMISTIC_WRITE` / `SELECT ... FOR UPDATE`) on the target `Tender` row before checking `status == PUBLISHED` and `Clock.instant()` against `submissionDeadline`. This serializes a closing request with any in-flight bid write so no late bid can slip into a newly `CLOSED` tender.
+  - **Atomic Award Creation:** `ApprovalService.approve(...)` must execute in a single `@Transactional` unit that: (1) locks the `Tender` row and verifies `CLOSED` + non-awarded status, (2) saves the `ApprovalDecision` (`APPROVED`), (3) updates winning `Bid` to `AWARDED` and other submitted/qualified bids to `REJECTED`, (4) transitions `Tender.status` to `AWARDED`, (5) inserts `ContractAward` (guarded by `uq_contract_awards_tender`), and (6) writes the mandatory `AuditLog` record. Any failure rolls back all six changes together.
