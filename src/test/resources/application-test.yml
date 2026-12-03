@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5433}/${TEST_DB_NAME:tenderhaat_test}
-    username: ${DB_USER:}
-    password: ${DB_PASSWORD:}
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/tenderhaat_test}
+    username: ${TEST_DB_USERNAME:postgres}
+    password: ${TEST_DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
   jpa:
     open-in-view: false
@@ -11,6 +11,7 @@ spring:
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     locations: classpath:db/migration
+    clean-disabled: false
 
 app:
   jwt:
