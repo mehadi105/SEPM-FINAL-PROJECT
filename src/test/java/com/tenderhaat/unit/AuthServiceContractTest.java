@@ -67,7 +67,7 @@ class AuthServiceContractTest {
     }
 
     @Test
-    void requiresCompanyNameForSellerRegistration() {
+    void requiresCompanyNameForBothBuyerAndSellerRegistration() {
         AuthService service = new AuthService(passwordEncoder, jwtService, gatewayProvider);
         var sellerRequest = new AuthDtos.RegisterRequest(
             "Supplier Rep",
@@ -76,9 +76,19 @@ class AuthServiceContractTest {
             SecurityRoles.SELLER,
             "   "
         );
+        var buyerRequest = new AuthDtos.RegisterRequest(
+            "Buyer Rep",
+            "buyer@example.test",
+            "StrongPassword#2026",
+            SecurityRoles.BUYER,
+            null
+        );
 
-        ApiException ex = assertThrows(ApiException.class, () -> service.register(sellerRequest));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        ApiException sellerEx = assertThrows(ApiException.class, () -> service.register(sellerRequest));
+        assertEquals(HttpStatus.BAD_REQUEST, sellerEx.getStatus());
+
+        ApiException buyerEx = assertThrows(ApiException.class, () -> service.register(buyerRequest));
+        assertEquals(HttpStatus.BAD_REQUEST, buyerEx.getStatus());
     }
 
     @Test
@@ -89,7 +99,7 @@ class AuthServiceContractTest {
             "user@example.test",
             "StrongPassword#2026",
             "AUDITOR",
-            null
+            "Audit Org"
         );
 
         ApiException ex = assertThrows(ApiException.class, () -> service.register(invalidRole));
@@ -106,15 +116,24 @@ class AuthServiceContractTest {
             "  Buyer@Example.Test ",
             "StrongPassword#2026",
             "buyer",
-            null
+            "  Acme Procurement Authority  "
         );
-        var savedSummary = new AuthDtos.UserSummary(10L, "Buyer Lead", "buyer@example.test", SecurityRoles.BUYER, null);
+        var savedSummary = new AuthDtos.UserSummary(
+            10L,
+            "Buyer Lead",
+            "buyer@example.test",
+            SecurityRoles.BUYER,
+            "Acme Procurement Authority"
+        );
         when(gateway.registerAccount(any(), any())).thenReturn(savedSummary);
 
         AuthDtos.UserSummary registered = service.register(buyerRequest);
         assertEquals(SecurityRoles.BUYER, registered.role());
+        assertEquals("Acme Procurement Authority", registered.companyName());
         verify(gateway).registerAccount(
-            argThat(req -> "buyer@example.test".equals(req.email()) && SecurityRoles.BUYER.equals(req.role())),
+            argThat(req -> "buyer@example.test".equals(req.email())
+                && SecurityRoles.BUYER.equals(req.role())
+                && "Acme Procurement Authority".equals(req.companyName())),
             argThat(hash -> hash.startsWith("$2a$12$") || hash.startsWith("$2b$12$"))
         );
 
@@ -138,7 +157,7 @@ class AuthServiceContractTest {
             "buyer@example.test",
             "StrongPassword#2026",
             SecurityRoles.BUYER,
-            null
+            "Acme Procurement Authority"
         );
         ApiException registerEx = assertThrows(ApiException.class, () -> service.register(buyerRequest));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, registerEx.getStatus());

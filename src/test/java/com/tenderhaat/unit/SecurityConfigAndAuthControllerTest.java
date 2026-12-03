@@ -146,6 +146,22 @@ class SecurityConfigAndAuthControllerTest {
                 .content(shortPasswordBody))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status").value(400));
+
+        String missingBuyerOrgBody = """
+            {
+              "fullName": "Buyer One",
+              "email": "buyer@example.test",
+              "password": "StrongPassword#2026",
+              "role": "BUYER",
+              "companyName": ""
+            }
+            """;
+
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(missingBuyerOrgBody))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
