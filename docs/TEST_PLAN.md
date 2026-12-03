@@ -1,20 +1,23 @@
-# TenderHaat — Initial Testing Plan & Evidence Matrix
+# TenderHaat — Testing Plan & Evidence Matrix
 
-## 1. Current Repository Test Status (`develop`, Day 1)
+## 1. Current Repository Test Status
 
-- **Implemented tests on `develop`:** None. No `src/test/java/` test files exist on `develop` yet.
-- **Database, Flyway, and Docker execution status:** **Not executed.** PostgreSQL, Flyway migrations, and Docker Compose are not configured or executed on `develop` yet.
-- **Current CI workflow (`.github/workflows/ci.yml`):** Runs `mvn -B -ntp clean verify` on `ubuntu-latest` with Java 21 (`Java 21 tests and package`) as a Day 1 skeleton build only.
+- **Implemented Unit & WebMvc Tests (`src/test/java/com/tenderhaat/unit/`):**
+  - `AuthServiceContractTest` (6 tests): registration role validation, seller `companyName` requirement, unsupported role rejection, delegated registration/login, unavailable gateway `503` behavior, and bearer logout validation.
+  - `JwtServiceTest` (6 tests): secret/expiry validation, token issuance/verification with `jti` and `uid`, tampered/malformed token rejection, clock-based expiration, `RevokedTokenStore` delegation, and `503` when store is unavailable.
+  - `PasswordEncoderTest` (2 tests): BCrypt cost `12` configuration and salt uniqueness/verification.
+  - `SecurityConfigAndAuthControllerTest` (7 tests): `@WebMvcTest` verification of JSON `401` responses, CSP headers, `/api/auth/me`, forbidden `ADMIN` self-registration, payload validation `400`, RBAC across `ADMIN`/`BUYER`/`SELLER`, and `/api/auth/logout`.
+- **Implemented PostgreSQL & Flyway Integration Tests (`src/test/java/com/tenderhaat/integration/`):**
+  - `DatabaseMigrationAndRepositoryIT` (6 tests): `@DataJpaTest` + `@ActiveProfiles("test")` + `@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)` running against real PostgreSQL (`tenderhaat_test` on `localhost:5432`) and verifying Flyway `V1__init_schema.sql` and `V2__seed_roles.sql`, Hibernate `ddl-auto=validate`, `User`/`Role`/`Organization` many-to-many persistence, duplicate email `DataIntegrityViolationException`, duplicate `(tender_id, supplier_org_id)` bid rejection and `BidRepository` confidentiality scoping, full `Tender -> Bid -> BidEvaluation -> ApprovalDecision -> ContractAward` lifecycle persistence, and `RevokedToken` + `AuditLog` persistence.
+- **CI Workflow (`.github/workflows/ci.yml`):** Provisions a `postgres:16-alpine` service container (`tenderhaat_test` on port `5432`) and runs `mvn -B -ntp clean verify` on `ubuntu-latest` with Java 21 (`Java 21 tests and package`), executing both Surefire (`*Test`) and Failsafe (`*IT`) suites.
 
 > Never report tests, PostgreSQL connections, Flyway migrations, or Docker builds as passing unless they have been genuinely executed and observed.
 
 ---
 
-## 2. Planned Test Suites (Not Yet Implemented on `develop`)
+## 2. Planned Test Suites (Remaining Modules)
 
-The following test suites are **planned** targets based on the TenderHaat starter-pack `reference_docs/TEST_PLAN.md`. None of these test classes exist on `develop` yet.
-
-### 2.1 Planned Service Unit Tests (42 target methods)
+### 2.1 Planned Service Unit Tests (Pending Domain Services)
 
 | Planned Test Class | Target Methods | Planned Scope | Current Status |
 | --- | ---: | --- | --- |
@@ -22,16 +25,15 @@ The following test suites are **planned** targets based on the TenderHaat starte
 | `BidServiceTest` | 11 | Role restrictions, validation chain, sealed confidentiality, deadline checks | Planned (not implemented) |
 | `EvaluationServiceTest` | 6 | Evaluator role checks, duplicate review prevention, scoring, compliance threshold | Planned (not implemented) |
 | `ApprovalServiceTest` | 7 | Award approval workflow, unauthorized approval rejection, repeat decision prevention, re-evaluation | Planned (not implemented) |
-| `AuthServiceTest` | 6 | Account registration, role restrictions, duplicate email checks, password encoding, token issuance/revocation | Planned (not implemented) |
 | `DashboardServiceTest` | 2 | Role-sensitive summary statistics | Planned (not implemented) |
 
 ### 2.2 Planned Design-Pattern Unit Tests (9 target methods)
 
 - Planned unit tests covering legal/illegal tender state transitions, weighted scoring calculations, lowest-price threshold checks, eligibility rules, and validation chain short-circuiting. (**Current Status:** Planned — not implemented.)
 
-### 2.3 Planned HTTP Integration Tests (20 target methods)
+### 2.3 Planned End-to-End HTTP Integration Tests (`TenderHaatApiIntegrationTest`)
 
-- **Target class:** `TenderHaatApiIntegrationTest` using `@SpringBootTest`, `@AutoConfigureMockMvc`, the `test` profile (`src/test/resources/application-test.yml`), PostgreSQL on port `5433`, Spring Security, and Flyway. (**Current Status:** Planned — not implemented or executed.)
+- **Target class:** `TenderHaatApiIntegrationTest` using `@SpringBootTest`, `@AutoConfigureMockMvc`, the `test` profile (`src/test/resources/application-test.yml`, `tenderhaat_test`), Spring Security, and Flyway. (**Current Status:** Planned — awaiting domain controllers and auth persistence adapters.)
 - **Planned scenarios:**
   1. Public active tender listing succeeds.
   2. Anonymous tender creation is rejected.
@@ -58,46 +60,47 @@ The following test suites are **planned** targets based on the TenderHaat starte
 
 ## 3. Database & Environment Configuration for Testing
 
-### 3.1 Port Isolation
+### 3.1 Database Isolation
 
-| Purpose | Configuration File | Default Host & Port | Default Database |
+| Purpose | Configuration File | Default URL | Default Database |
 | --- | --- | --- | --- |
-| Primary / Local Runtime | `src/main/resources/application.yml` | `${DB_HOST:localhost}:${DB_PORT:5432}` | `${DB_NAME:tenderhaat}` |
-| Automated Tests (`test` profile) | `src/test/resources/application-test.yml` | `${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5433}` | `${TEST_DB_NAME:tenderhaat_test}` |
+| Primary / Local Runtime | `src/main/resources/application.yml` | `${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:tenderhaat}}` | `${DB_NAME:tenderhaat}` |
+| Automated Tests (`test` profile) | `src/test/resources/application-test.yml` | `${TEST_DB_URL:jdbc:postgresql://localhost:5432/tenderhaat_test}` | `tenderhaat_test` |
 
-- Database credentials (`DB_USER`, `DB_PASSWORD`), JWT settings (`APP_JWT_SECRET`, `APP_JWT_EXPIRY_MINUTES`), and bootstrap admin settings (`BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`) must come from environment variables only (`.env.example` provides placeholders; never commit `.env`).
-- Automated tests must use the separate port `5433` test database and never target the primary `5432` database.
+- Database credentials (`DB_USERNAME`/`DB_USER`, `DB_PASSWORD`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD`), JWT settings (`APP_JWT_SECRET`, `APP_JWT_EXPIRY_MINUTES`), and bootstrap admin settings (`BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`) must come from environment variables in production/shared environments (`.env.example` provides placeholders; never commit `.env`).
+- Automated tests target the separate `tenderhaat_test` database (never the primary `tenderhaat` runtime database). `DatabaseMigrationAndRepositoryIT` runs with `@ActiveProfiles("test")` and rolls back each test transaction cleanly.
 
-### 3.2 Planned Execution Flow (Once Tests, Schema, and PostgreSQL Are Available)
+### 3.2 Execution Flow
 
 ```bash
-cp .env.example .env
-# Edit .env with local/test values (never commit .env)
-set -a; source .env; set +a
+# Run unit tests only (no PostgreSQL required)
+mvn -B -ntp test
+
+# Run full build including Flyway + PostgreSQL repository integration tests (requires tenderhaat_test on localhost:5432)
 mvn -B -ntp clean verify
 ```
 
-In future CI updates, a dedicated PostgreSQL service container will be configured alongside `mvn -B -ntp clean verify` while preserving the existing CI check name `Java 21 tests and package`.
+The CI workflow `.github/workflows/ci.yml` runs a `postgres:16-alpine` service container (`tenderhaat_test`) and executes `mvn -B -ntp clean verify` under the `Java 21 tests and package` job.
 
 ---
 
 ## 4. Planned Verification & CI Failure-to-Fix Exercise
 
-- **Planned manual verification (pending implementation):** verify role boundaries, sealed-bid confidentiality before closing, duplicate-bid and budget-limit rejections, draft/published state constraints, token revocation behavior, and `/actuator/health` readiness.
-- **Planned red-to-green CI demonstration (per `reference_docs/GIT_WORKFLOW.md`):** once pattern unit tests exist, create a temporary branch that intentionally changes a weighted score expectation from `80.00` to `81.00`, observe a real failing CI run, restore `80.00` in a follow-up commit, and capture the passing CI check before reviewed merge.
+- **Planned manual verification (pending domain controllers):** verify role boundaries, sealed-bid confidentiality before closing, duplicate-bid and budget-limit rejections, draft/published state constraints, token revocation behavior, and `/actuator/health` readiness.
+- **Planned red-to-green CI demonstration:** once pattern unit tests exist, create a temporary branch that intentionally changes a weighted score expectation from `80.00` to `81.00`, observe a real failing CI run, restore `80.00` in a follow-up commit, and capture the passing CI check before reviewed merge.
 
 ---
 
-## 5. Evidence Matrix (Pending Execution)
+## 5. Evidence Matrix
 
 ```text
-GitHub Actions run URL:  [pending genuine run]
-Run timestamp (UTC):     [pending genuine run]
-Service unit tests:      [0 implemented on develop]
-Pattern tests:           [0 implemented on develop]
-Integration tests:       [0 implemented on develop / PostgreSQL not connected]
-Flyway migration check:  [not executed]
-Build status:            [pending]
-Docker build status:     [not configured on develop]
+GitHub Actions run URL:  [pending push / CI run]
+Run timestamp (UTC):     [pending push / CI run]
+Auth & Security unit tests: 21 passed (AuthServiceContractTest: 6, JwtServiceTest: 6, PasswordEncoderTest: 2, SecurityConfigAndAuthControllerTest: 7)
+Repository & Flyway IT:  6 passed in DatabaseMigrationAndRepositoryIT (PostgreSQL 16.16, tenderhaat_test, Flyway V1+V2, Hibernate ddl-auto=validate)
+Domain Service unit tests: [0 implemented — pending domain services]
+Pattern tests:           [0 implemented]
+E2E API integration tests: [0 implemented — pending domain controllers]
+Build status (`mvn -B -ntp clean verify`): BUILD SUCCESS (27 total tests: 21 unit + 6 IT, 0 failures, 0 errors, 0 skipped)
 Render release ID:       [not deployed]
 ```
