@@ -1,0 +1,15 @@
+.git
+.gitignore
+.github
+.idea
+.vscode
+*.iml
+.env
+.env.*
+!.env.example
+target
+coverage
+*.log
+*.zip
+docs
+README.md
