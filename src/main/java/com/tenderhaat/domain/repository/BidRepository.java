@@ -21,6 +21,16 @@ public interface BidRepository extends JpaRepository<Bid, Long> {
 
     @Query("""
         SELECT b FROM Bid b
+        JOIN FETCH b.tender t
+        JOIN FETCH t.buyerOrg
+        JOIN FETCH b.supplierOrg
+        JOIN FETCH b.submittedBy
+        WHERE b.id = :id
+        """)
+    Optional<Bid> findWithDetailsById(@Param("id") Long id);
+
+    @Query("""
+        SELECT b FROM Bid b
         WHERE b.tender.id = :tenderId
           AND b.tender.status IN :allowedStatuses
         ORDER BY b.submittedAt ASC
@@ -32,6 +42,8 @@ public interface BidRepository extends JpaRepository<Bid, Long> {
 
     @Query("""
         SELECT b FROM Bid b
+        JOIN FETCH b.supplierOrg
+        JOIN FETCH b.submittedBy
         WHERE b.tender.id = :tenderId
           AND b.tender.status IN (
               com.tenderhaat.domain.model.TenderStatus.CLOSED,
