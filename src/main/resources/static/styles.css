@@ -229,6 +229,61 @@ h1, h2, h3, p { overflow-wrap: break-word; }
 .privacy-note > span:first-child { color: #5578a9; font-size: 18px; }
 .privacy-note strong { color: var(--ink); }
 
+.browse-heading { border-bottom: 0; }
+.browse-tools, .buyer-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 1fr)) auto auto;
+  align-items: end;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+}
+.browse-tools .form-field, .buyer-filters .form-field { margin: 0; }
+.browse-search, .buyer-search { grid-column: span 1; }
+.check-field { display: flex; min-height: 42px; align-items: center; gap: 7px; color: var(--ink-soft); font-size: 10px; white-space: nowrap; }
+.check-field input { accent-color: var(--green); }
+.tender-feedback { margin: 14px 0 0; padding: 10px 12px; border: 1px solid #d5ece4; border-radius: 5px; background: #f0faf6; color: #155c4d; font-size: 10px; }
+.tender-feedback[data-tone="error"] { border-color: #f0d4d4; background: #fff5f5; color: #8d2929; }
+.tender-feedback[data-tone="success"] { border-color: #d5ece4; background: #f0faf6; color: #155c4d; }
+.tender-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.loading-state { grid-column: 1 / -1; min-height: 120px; display: grid; place-items: center; border: 1px dashed #dbe5e9; border-radius: 7px; background: white; color: var(--muted); font-size: 11px; }
+.tender-card, .tender-detail-card, .tender-form-card { border: 1px solid var(--line); border-radius: 7px; background: white; }
+.tender-card { padding: 18px; }
+.tender-card-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.tender-card-heading h2, .tender-detail-card h2 { margin: 4px 0 0; font: 700 17px var(--display); letter-spacing: -.4px; }
+.tender-code { margin: 0; color: var(--green-dark); font-size: 8px; font-weight: 800; letter-spacing: 1px; }
+.status-badge { flex: 0 0 auto; padding: 6px 8px; border-radius: 20px; background: #edf2f5; color: #607890; font-size: 7px; font-weight: 800; letter-spacing: .7px; }
+.status-draft { background: #edf2f5; color: #607890; }
+.status-published { background: #e6f5f0; color: #08705b; }
+.status-closed { background: #fcf0d8; color: #8a651e; }
+.status-awarded { background: #e9effa; color: #4567a1; }
+.status-cancelled { background: #f5e7e7; color: #9a4545; }
+.tender-description { min-height: 48px; margin: 12px 0; color: var(--ink-soft); font-size: 10px; line-height: 1.65; }
+.tender-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.tender-meta div { min-width: 0; }
+.tender-meta dt, .tender-detail-grid dt { color: var(--muted); font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.tender-meta dd, .tender-detail-grid dd { margin: 4px 0 0; color: var(--ink); font-size: 9px; line-height: 1.45; }
+.tender-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.button-danger { border-color: #e4bbbb; background: #fff7f7; color: #9a4545; }
+.buyer-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.buyer-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.buyer-tabs button { min-height: 39px; padding: 0 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 10px; font-weight: 700; }
+.buyer-tabs button[aria-selected="true"] { border-bottom-color: var(--green); color: var(--green-dark); }
+.buyer-filters { grid-template-columns: 150px 1fr auto; margin-top: 14px; }
+.tender-form-card { margin-top: 14px; padding: 22px; }
+.tender-form { display: grid; gap: 2px; margin-top: 18px; }
+.tender-form textarea { width: 100%; min-height: 120px; resize: vertical; padding: 10px 11px; border: 1px solid #d5e0e7; border-radius: 5px; color: var(--ink); font: 12px/1.6 var(--sans); }
+.tender-form textarea:focus { border-color: var(--green); outline: 3px solid #07866c25; }
+.tender-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.tender-submit { width: min(220px, 100%); margin-top: 6px; }
+.tender-detail-card { margin-top: 14px; padding: 22px; }
+.tender-detail-heading { margin-bottom: 16px; }
+.tender-detail-description { min-height: 60px; margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.75; white-space: pre-wrap; }
+.tender-detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0 0; }
+.tender-detail-grid div { padding: 10px; border-radius: 5px; background: #f7fafb; }
+
 .site-footer { border-top: 1px solid var(--line); background: white; }
 .footer-inner { display: flex; width: min(1200px, calc(100% - 64px)); min-height: 80px; align-items: center; justify-content: space-between; gap: 15px; margin: auto; }
 .footer-brand { color: var(--ink); font: 800 15px var(--display); letter-spacing: -.6px; text-decoration: none; }
@@ -243,6 +298,11 @@ h1, h2, h3, p { overflow-wrap: break-word; }
   .hero { min-height: 360px; padding-right: 4%; padding-left: 4%; }
   .hero-art { transform: scale(.88); }
   .workspace-heading { padding-top: 52px; }
+  .browse-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .browse-tools .button { width: 100%; }
+  .buyer-filters { grid-template-columns: 150px 1fr; }
+  .buyer-filters .button { grid-column: 1 / -1; }
+  .tender-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {
@@ -284,6 +344,18 @@ h1, h2, h3, p { overflow-wrap: break-word; }
   .auth-intro > p:not(.eyebrow) { font-size: 11px; }
   .auth-security-note { margin-top: 17px; }
   .auth-card { padding: 20px; }
+  .browse-tools, .buyer-filters { grid-template-columns: 1fr; }
+  .browse-tools .form-field, .buyer-filters .form-field { width: 100%; }
+  .browse-tools .button, .buyer-filters .button { width: 100%; }
+  .check-field { min-height: 32px; }
+  .tender-list { grid-template-columns: 1fr; }
+  .tender-meta, .tender-detail-grid { grid-template-columns: 1fr 1fr; }
+  .buyer-toolbar { align-items: stretch; }
+  .buyer-toolbar > .button { display: none; }
+  .buyer-tabs { width: 100%; justify-content: space-around; }
+  .buyer-tabs button { flex: 1; }
+  .tender-form-grid { grid-template-columns: 1fr; }
+  .tender-detail-grid { grid-template-columns: 1fr; }
   .footer-inner { width: calc(100% - 32px); min-height: 93px; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; padding: 15px 0; }
   .footer-inner > p { order: 3; width: 100%; font-size: 9px; }
   .footer-status { font-size: 7px; }

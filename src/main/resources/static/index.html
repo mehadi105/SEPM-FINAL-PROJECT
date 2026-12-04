@@ -27,6 +27,7 @@
 
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-link is-active" type="button" data-view="overview" aria-controls="overview-view" aria-current="page">Overview</button>
+        <button class="nav-link" type="button" data-view="browse" aria-controls="browse-view">Tenders</button>
         <button class="nav-link" type="button" data-view="buyer" data-role-nav="BUYER" aria-controls="buyer-view" hidden>Buyer</button>
         <button class="nav-link" type="button" data-view="seller" data-role-nav="SELLER" aria-controls="seller-view" hidden>Seller</button>
         <button class="nav-link" type="button" data-view="admin" data-role-nav="ADMIN" aria-controls="admin-view" hidden>Admin</button>
@@ -98,10 +99,10 @@
               <option value="SELLER">Seller</option>
             </select>
           </div>
-          <div class="form-field" data-company-field hidden>
-            <label for="register-company-name">Company name</label>
-            <input id="register-company-name" name="companyName" type="text" autocomplete="organization" maxlength="160">
-            <small class="field-hint">Required for Seller accounts.</small>
+          <div class="form-field" data-company-field>
+            <label for="register-company-name">Organization / company name</label>
+            <input id="register-company-name" name="companyName" type="text" autocomplete="organization" minlength="2" maxlength="160" required>
+            <small class="field-hint">Required for Buyer and Seller accounts.</small>
           </div>
           <button class="button button-primary auth-submit" type="submit">Create account</button>
           <p class="auth-switch">Already registered? <button type="button" data-auth-mode="login">Sign in</button></p>
@@ -118,6 +119,7 @@
           <div class="hero-actions">
             <button class="button button-primary" type="button" data-view="buyer">Explore buyer workspace <span aria-hidden="true">→</span></button>
             <button class="button button-outline" type="button" data-view="seller">For suppliers</button>
+            <button class="button button-outline" type="button" data-view="browse">Browse tenders</button>
           </div>
           <p class="hero-footnote"><span class="secure-icon" aria-hidden="true">✓</span> Designed for secure, accountable procurement</p>
         </div>
@@ -170,22 +172,126 @@
       </div>
     </section>
 
+    <section class="view-panel" id="browse-view" data-view-panel="browse" aria-labelledby="browse-title" hidden>
+      <div class="workspace-heading browse-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> PUBLIC TENDER DIRECTORY</p>
+          <h1 id="browse-title">Explore <span>opportunities.</span></h1>
+          <p class="workspace-intro">Browse published, closed, and awarded tenders using the public tender API.</p>
+        </div>
+        <span class="preview-badge" data-browse-status>READY TO LOAD</span>
+      </div>
+      <div class="browse-tools" aria-label="Public tender filters">
+        <div class="form-field">
+          <label for="browse-status">Status</label>
+          <select id="browse-status" name="status">
+            <option value="">All visible statuses</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="CLOSED">Closed</option>
+            <option value="AWARDED">Awarded</option>
+          </select>
+        </div>
+        <div class="form-field browse-search">
+          <label for="browse-keyword">Keyword</label>
+          <input id="browse-keyword" name="keyword" type="search" placeholder="Title or description">
+        </div>
+        <div class="form-field">
+          <label for="browse-min-budget">Minimum budget</label>
+          <input id="browse-min-budget" name="minBudget" type="number" min="0.01" step="0.01" inputmode="decimal">
+        </div>
+        <div class="form-field">
+          <label for="browse-max-budget">Maximum budget</label>
+          <input id="browse-max-budget" name="maxBudget" type="number" min="0.01" step="0.01" inputmode="decimal">
+        </div>
+        <label class="check-field" for="browse-open-only">
+          <input id="browse-open-only" type="checkbox" name="openOnly">
+          <span>Open only</span>
+        </label>
+        <button class="button button-primary" type="button" data-action="browse-tenders">Search tenders</button>
+      </div>
+      <p class="tender-feedback" data-browse-feedback role="status" aria-live="polite" hidden></p>
+      <div class="tender-list" data-browse-list aria-live="polite">
+        <div class="empty-state tender-empty">Choose search to load public tenders. No records are fabricated.</div>
+      </div>
+    </section>
+
     <section class="view-panel" id="buyer-view" data-view-panel="buyer" aria-labelledby="buyer-title" hidden>
       <div class="workspace-heading">
         <div><p class="eyebrow"><span class="eyebrow-line"></span> BUYER WORKSPACE</p><h1 id="buyer-title">Plan your next <span>opportunity.</span></h1>
-          <p class="workspace-intro">A starting point for purchasing teams to shape and oversee procurement. Sign in is available; tender services are not connected in this preview.</p></div>
-        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+          <p class="workspace-intro">Manage tenders owned by your authenticated buyer organization.</p></div>
+        <span class="preview-badge" data-buyer-status>AUTH REQUIRED</span>
       </div>
-      <div class="workspace-grid">
-        <article class="workspace-card workspace-card-wide">
-          <div class="card-heading"><div><p class="card-kicker">TENDER WORKSPACE</p><h2>Your procurement overview</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
-          <p class="empty-state">Your tender workspace will appear here once the tender APIs are ready.</p>
-          <button class="button button-primary" type="button" disabled title="Tender creation is not connected yet">Create a tender <span class="sr-only">(unavailable in preview)</span></button>
+      <div class="buyer-toolbar">
+        <div class="buyer-tabs" role="tablist" aria-label="Buyer tender sections">
+          <button type="button" role="tab" aria-selected="true" data-buyer-tab="list">My tenders</button>
+          <button type="button" role="tab" aria-selected="false" data-buyer-tab="create">Create tender</button>
+        </div>
+        <button class="button button-primary button-small" type="button" data-buyer-action="new-tender">Create tender</button>
+      </div>
+      <p class="tender-feedback" data-buyer-feedback role="status" aria-live="polite" hidden></p>
+
+      <div data-buyer-panel="list">
+        <div class="buyer-filters">
+          <div class="form-field">
+            <label for="buyer-status">Status</label>
+            <select id="buyer-status" name="status">
+              <option value="">All statuses</option>
+              <option value="DRAFT">Draft</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="CLOSED">Closed</option>
+              <option value="AWARDED">Awarded</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+          <div class="form-field buyer-search">
+            <label for="buyer-keyword">Keyword</label>
+            <input id="buyer-keyword" name="keyword" type="search" placeholder="Tender title or description">
+          </div>
+          <button class="button button-outline" type="button" data-action="load-own-tenders">Search my tenders</button>
+        </div>
+        <div class="tender-list" data-own-tender-list aria-live="polite">
+          <div class="empty-state tender-empty">Sign in as Buyer to load your tenders.</div>
+        </div>
+      </div>
+
+      <div data-buyer-panel="create" hidden>
+        <article class="tender-form-card">
+          <div class="card-heading">
+            <div><p class="card-kicker" data-tender-form-kicker>NEW DRAFT</p><h2 data-tender-form-heading>Create a tender</h2></div>
+            <button class="button button-quiet button-small" type="button" data-buyer-action="cancel-form">Cancel</button>
+          </div>
+          <form class="tender-form" data-tender-form novalidate>
+            <input type="hidden" name="tenderId">
+            <div class="form-field">
+              <label for="tender-code">Tender code <span>(optional)</span></label>
+              <input id="tender-code" name="tenderCode" type="text" maxlength="64" placeholder="TH-2026-001">
+            </div>
+            <div class="form-field">
+              <label for="tender-title">Title</label>
+              <input id="tender-title" name="title" type="text" minlength="3" maxlength="255" required>
+            </div>
+            <div class="form-field">
+              <label for="tender-description">Description</label>
+              <textarea id="tender-description" name="description" minlength="10" maxlength="10000" rows="6" required></textarea>
+            </div>
+            <div class="tender-form-grid">
+              <div class="form-field">
+                <label for="tender-deadline">Submission deadline</label>
+                <input id="tender-deadline" name="submissionDeadline" type="datetime-local" required>
+              </div>
+              <div class="form-field">
+                <label for="tender-budget">Estimated budget</label>
+                <input id="tender-budget" name="estimatedBudget" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+              </div>
+            </div>
+            <button class="button button-primary tender-submit" type="submit" data-tender-submit>Create draft</button>
+          </form>
         </article>
-        <article class="workspace-card">
-          <p class="card-kicker">NEXT STEPS</p><h2>From draft to decision</h2>
-          <ol class="step-list"><li><span>01</span> Define requirements</li><li><span>02</span> Publish an opportunity</li><li><span>03</span> Review after closing</li></ol>
-          <p class="card-note">Workflow preview only. No tender can be created or published here.</p>
+      </div>
+
+      <div data-buyer-panel="detail" hidden>
+        <article class="tender-detail-card" data-tender-detail>
+          <div class="empty-state tender-empty">Select a tender to view details.</div>
         </article>
       </div>
     </section>
