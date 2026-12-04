@@ -119,7 +119,12 @@ public class JwtService {
         if (jwt.getId() == null || jwt.getExpiresAt() == null) {
             throw new JWTVerificationException("Token cannot be revoked without jti and exp claims");
         }
-        revokedTokenStore.revoke(jwt.getId(), jwt.getExpiresAt().toInstant());
+        Long userId = jwt.getClaim(CLAIM_USER_ID).asLong();
+        if (userId != null) {
+            revokedTokenStore.revoke(jwt.getId(), jwt.getExpiresAt().toInstant(), userId);
+        } else {
+            revokedTokenStore.revoke(jwt.getId(), jwt.getExpiresAt().toInstant());
+        }
     }
 
     public long getExpiryMinutes() {

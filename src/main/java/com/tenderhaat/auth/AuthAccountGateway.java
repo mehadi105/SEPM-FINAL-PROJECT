@@ -3,11 +3,14 @@ package com.tenderhaat.auth;
 import com.tenderhaat.dto.AuthDtos;
 
 /**
- * Persistence boundary for user account creation and credential verification.
- * To be implemented once User/Role entities and UserRepository are delivered by the database layer.
+ * Persistence boundary for user account creation, credential verification, and active-account checks.
  */
 public interface AuthAccountGateway {
     AuthDtos.UserSummary registerAccount(AuthDtos.RegisterRequest normalizedRequest, String encodedPassword);
 
     AuthDtos.UserSummary authenticateAccount(String normalizedEmail, String rawPassword);
+
+    default boolean isAccountActive(String normalizedEmail) {
+        return true;
+    }
 }

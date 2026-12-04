@@ -6,6 +6,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,9 +23,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String AUTH_ERROR_ATTRIBUTE = "tenderhaat.auth.error";
 
     private final JwtService jwtService;
+    private final AuthAccountGateway accountGateway;
 
     public JwtAuthenticationFilter(JwtService jwtService) {
+        this(jwtService, (AuthAccountGateway) null);
+    }
+
+    @Autowired
+    public JwtAuthenticationFilter(JwtService jwtService, ObjectProvider<AuthAccountGateway> accountGatewayProvider) {
+        this(jwtService, accountGatewayProvider == null ? null : accountGatewayProvider.getIfAvailable());
+    }
+
+    JwtAuthenticationFilter(JwtService jwtService, AuthAccountGateway accountGateway) {
         this.jwtService = jwtService;
+        this.accountGateway = accountGateway;
     }
 
     @Override
@@ -37,6 +50,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 DecodedJWT jwt = jwtService.verify(token);
                 String email = jwtService.extractEmail(jwt);
                 String role = jwtService.extractRole(jwt);
+
+                if (accountGateway != null && !accountGateway.isAccountActive(email)) {
+                    SecurityContextHolder.clearContext();
+                    request.setAttribute(AUTH_ERROR_ATTRIBUTE, "Account is disabled or unavailable");
+                    chain.doFilter(request, response);
+                    return;
+                }
 
                 var authentication = new UsernamePasswordAuthenticationToken(
                     email,

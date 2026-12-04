@@ -30,15 +30,14 @@ public class AuthService {
 
     public AuthDtos.UserSummary register(AuthDtos.RegisterRequest request) {
         String role = SecurityRoles.assertSelfRegisterable(request.role());
-        if (SecurityRoles.SELLER.equals(role) && (request.companyName() == null || request.companyName().isBlank())) {
-            throw ApiException.badRequest("Suppliers must specify a company name");
+        String trimmedCompany = request.companyName() == null ? "" : request.companyName().trim();
+        if (trimmedCompany.length() < 2 || trimmedCompany.length() > 160) {
+            throw ApiException.badRequest(
+                "Organization or company name must be between 2 and 160 characters for Buyer and Seller accounts"
+            );
         }
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         String trimmedName = request.fullName().trim();
-        String trimmedCompany = request.companyName() == null ? null : request.companyName().trim();
-        if (trimmedCompany != null && trimmedCompany.isEmpty()) {
-            trimmedCompany = null;
-        }
         AuthDtos.RegisterRequest normalized = new AuthDtos.RegisterRequest(
             trimmedName,
             normalizedEmail,
