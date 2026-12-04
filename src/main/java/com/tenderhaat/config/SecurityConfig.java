@@ -50,7 +50,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/tenders/mine").hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.GET, "/api/tenders", "/api/tenders/*").permitAll()
                 .requestMatchers("/api/admin/**").hasRole(SecurityRoles.ADMIN)
-                .requestMatchers(HttpMethod.POST, "/api/tenders", "/api/tenders/*/publish").hasRole(SecurityRoles.BUYER)
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/tenders",
+                    "/api/tenders/*/publish",
+                    "/api/tenders/*/close",
+                    "/api/tenders/*/cancel"
+                ).hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.PUT, "/api/tenders/**").hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.DELETE, "/api/tenders/**").hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.GET, "/api/bids/mine").hasRole(SecurityRoles.SELLER)
