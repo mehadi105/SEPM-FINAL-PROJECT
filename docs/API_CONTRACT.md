@@ -3,13 +3,12 @@
 ## 1. Current Status
 
 TenderHaat currently provides:
-- **Authentication & Authorization Layer (`AuthController`, `SecurityConfig`, `JwtService`, `AuthService`):** Stateless Bearer JWT authentication, role-based route authorization (`ADMIN`, `BUYER`, `SELLER`), and `GlobalExceptionHandler.Problem` sanitized error responses. Detailed auth request/response payloads are specified in [AUTH_API_CONTRACT.md](AUTH_API_CONTRACT.md).
+- **Authentication & Authorization Layer (`AuthController`, `SecurityConfig`, `JwtService`, `AuthService`, `JpaAuthAccountGateway`, `JpaRevokedTokenStore`, `AdminBootstrap`):** Stateless Bearer JWT authentication, PostgreSQL user/organization persistence, persistent token revocation, role-based route authorization (`ADMIN`, `BUYER`, `SELLER`), and `GlobalExceptionHandler.Problem` sanitized error responses. Detailed auth request/response payloads are specified in [AUTH_API_CONTRACT.md](AUTH_API_CONTRACT.md).
 - **Database Schema & Persistence Layer (Flyway + JPA):** Versioned PostgreSQL migrations (`src/main/resources/db/migration/V1__init_schema.sql` and `V2__seed_roles.sql`), JPA entities (`com.tenderhaat.domain.model`), and Spring Data JPA repositories (`com.tenderhaat.domain.repository`).
 - **Tender Management Layer (`TenderController`, `TenderService`, `TenderStateMachine`, `TenderSpecifications`):** Buyer-owned draft CRUD, publishing, post-deadline closing, pre-award cancellation, and public specification-filtered tender browsing across the five persisted `TenderStatus` values (`DRAFT`, `PUBLISHED`, `CLOSED`, `AWARDED`, `CANCELLED`).
 - **Sealed Bidding Layer (`BidController`, `BidService`, `BidValidationChain`):** Seller bid submission, own-bid viewing, updates, soft withdrawal/resubmission before deadline via Chain of Responsibility validation, and strict pre-closing confidentiality.
+- **Evaluation, Scoring, Approval & Award Layer (`EvaluationController`, `ApprovalController`, `AwardController`, `AuditController`, `EvaluationService`, `ApprovalService`, `ScoringStrategyFactory`, `ProcurementNotificationObserver`):** Post-closure `ADMIN` evaluation CRUD, Strategy + Factory scoring/ranking (`WEIGHTED_SCORE`, `LOWEST_PRICE`, `QCBS`), recommendation & `BUYER` approval/return workflow over the five-state `TenderStatus` lifecycle, single-award pessimistic locking, audit trail, and post-commit Observer notifications.
 - **Actuator Management Endpoints:** Health probes and Prometheus metrics.
-
-> Evaluation, Approval, and Dashboard REST controllers are still pending implementation; their contracts will be added here as those controllers are merged.
 
 ---
 
@@ -21,9 +20,9 @@ Implemented in `com.tenderhaat.controller.AuthController` using `com.tenderhaat.
 
 | Method | Path | Access | Request / Response | Notes |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | `AuthDtos.RegisterRequest` -> `201 Created` (`AuthDtos.UserSummary`) | Allows `BUYER` or `SELLER` only (`ADMIN` returns `403 Forbidden`); `SELLER` requires non-blank `companyName` (`400 Bad Request`). Returns `503 Service Unavailable` until `AuthAccountGateway` is wired. |
-| `POST` | `/api/auth/login` | Public | `AuthDtos.LoginRequest` -> `200 OK` (`AuthDtos.TokenResponse`) | Issues HMAC-SHA256 JWT (`Bearer`, `expiresInMinutes`). Returns `503 Service Unavailable` until `AuthAccountGateway` is wired. |
-| `POST` | `/api/auth/logout` | Authenticated (`Bearer` JWT) | `Authorization` header -> `204 No Content` | Revokes the token `jti` via `RevokedTokenStore`. Returns `503 Service Unavailable` until `RevokedTokenStore` is wired. |
+| `POST` | `/api/auth/register` | Public | `AuthDtos.RegisterRequest` -> `201 Created` (`AuthDtos.UserSummary`) | Allows `BUYER` or `SELLER` only (`ADMIN` returns `403 Forbidden`); requires non-blank `companyName` (`2..160` chars) for both roles (`400 Bad Request` otherwise); rejects duplicate email or existing organization name (`409 Conflict`). |
+| `POST` | `/api/auth/login` | Public | `AuthDtos.LoginRequest` -> `200 OK` (`AuthDtos.TokenResponse`) | Verifies BCrypt credentials (`401` invalid, `403` disabled account) and issues HMAC-SHA256 JWT (`Bearer`, `expiresInMinutes`). |
+| `POST` | `/api/auth/logout` | Authenticated (`Bearer` JWT) | `Authorization` header -> `204 No Content` | Persists token `jti` revocation in `revoked_tokens`. |
 | `GET` | `/api/auth/me` | Authenticated (`Bearer` JWT) | `200 OK` (`AuthDtos.PrincipalView`) | Returns authenticated email, primary role, sorted authorities, and `authenticated: true`. |
 
 ### 2.2 Tender Management Endpoints (`/api/tenders`)
@@ -55,7 +54,35 @@ Implemented in `com.tenderhaat.controller.BidController` using `com.tenderhaat.d
 | `DELETE` | `/api/bids/{id}` | Owning `SELLER` | `204 No Content` | Soft-withdraws an active `SUBMITTED` bid (`BidStatus.WITHDRAWN`) while tender is `PUBLISHED` and before `submissionDeadline` (`403` for non-owner, `409` if already withdrawn/closed/expired). |
 | `GET` | `/api/bids/tender/{tenderId}` | Owning `BUYER` or `ADMIN` | `200 OK` (`List<BidDtos.BidResponse>`) | **Sealed-bid barrier:** returns `403 Forbidden` if tender is `DRAFT`, `PUBLISHED`, `CANCELLED`, or `now < submissionDeadline`. Returns non-withdrawn bids once tender is `CLOSED` or `AWARDED` and past deadline. |
 
-### 2.4 Actuator & Static Endpoints
+### 2.4 Evaluation & Scoring Endpoints (`/api/evaluations`)
+
+Implemented in `com.tenderhaat.controller.EvaluationController` using `com.tenderhaat.dto.EvaluationDtos`, `com.tenderhaat.service.EvaluationService`, `com.tenderhaat.pattern.ScoringStrategy`, and `com.tenderhaat.pattern.ScoringStrategyFactory`:
+
+| Method | Path | Access | Request / Response | Notes |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/evaluations` | `ADMIN` | `EvaluationDtos.CreateEvaluationRequest` -> `201 Created` (`EvaluationDtos.EvaluationResponse`) | Allowed only when target bid's tender is `CLOSED` and past deadline, not `WITHDRAWN`, not `AWARDED`, and not locked by a pending buyer approval (`409` otherwise). Enforces unique `(bid_id, evaluator_id)` (`409` on duplicate). Updates bid status to `QUALIFIED` or `DISQUALIFIED` and writes `EVALUATION_CREATED` audit log. |
+| `PUT` | `/api/evaluations/{id}` | `ADMIN` | `EvaluationDtos.UpdateEvaluationRequest` -> `200 OK` (`EvaluationDtos.EvaluationResponse`) | Re-evaluates existing `BidEvaluation` while tender is `CLOSED` and not `PENDING_APPROVAL` or `AWARDED`. Updates scores/qualification and logs prior vs. new scores in `EVALUATION_UPDATED`. |
+| `DELETE` | `/api/evaluations/{id}` | `ADMIN` | `204 No Content` | Deletes an evaluation while tender is `CLOSED` and unlocked; resets bid status to `SUBMITTED` if no evaluations remain and writes `EVALUATION_DELETED`. |
+| `GET` | `/api/evaluations/{id}` | `ADMIN` or owning `BUYER` | `200 OK` (`EvaluationDtos.EvaluationResponse`) | Accessible only after tender closure (`CLOSED` or `AWARDED`) and submission deadline (`403` before close or for non-owning `BUYER` / `SELLER`). |
+| `GET` | `/api/evaluations/tender/{tenderId}` | `ADMIN` or owning `BUYER` | `200 OK` (`List<EvaluationDtos.EvaluationResponse>`) | Lists all bid evaluations for a closed/awarded tender. |
+| `GET` | `/api/evaluations/tender/{tenderId}/ranking` | `ADMIN` or owning `BUYER` | Optional query params `algorithm` (`WEIGHTED_SCORE`, `LOWEST_PRICE`, `QCBS`), `technicalWeight`, `financialWeight`, `minimumTechnicalScore` -> `200 OK` (`EvaluationDtos.TenderRankingResponse`) | Resolves strategy via `ScoringStrategyFactory`, computes scores, enforces minimum technical threshold, breaks ties deterministically (eligible -> score desc -> amount asc -> technicalScore desc -> submittedAt asc), and returns derived `progressStage` (`PENDING_EVALUATION`, `EVALUATING`, `PENDING_APPROVAL`, `AWARDED`). |
+
+### 2.5 Approval, Award & Audit Endpoints (`/api/approvals`, `/api/awards`, `/api/audit`)
+
+Implemented in `com.tenderhaat.controller.ApprovalController`, `com.tenderhaat.controller.AwardController`, and `com.tenderhaat.controller.AuditController` using `com.tenderhaat.dto.ApprovalDtos` and `com.tenderhaat.service.ApprovalService`:
+
+| Method | Path | Access | Request / Response | Notes |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/approvals` | `ADMIN` | `ApprovalDtos.RecommendRequest` -> `201 Created` (`ApprovalDtos.RecommendationView`) | Recommends a `QUALIFIED` compliant bid once all non-withdrawn bids on a `CLOSED` tender are evaluated (`409` if unevaluated bids remain, no compliant bids qualify, or recommendation already pending). Requires non-blank justification `comments` when deviating from #1 ranked compliant bid (`400`). Emits `RECOMMENDATION_SUBMITTED` audit log and post-commit `RecommendationSubmittedEvent`. |
+| `GET` | `/api/approvals/pending` | `BUYER` | `200 OK` (`List<ApprovalDtos.PendingApprovalSummary>`) | Lists `CLOSED` tenders owned by the authenticated buyer's organization with an active pending recommendation. |
+| `GET` | `/api/approvals/tender/{tenderId}` | `ADMIN` or owning `BUYER` | `200 OK` (`ApprovalDtos.ApprovalStatusResponse`) | Returns derived `progressStage`, active recommendation (if any), `ApprovalDecision` history, and `ContractAward` (if awarded). |
+| `POST` | `/api/approvals/{tenderId}/approve` | Owning `BUYER` | Optional `ApprovalDtos.ApproveRequest` -> `200 OK` (`ApprovalDtos.ApprovalOutcomeResponse`) | Acquires `PESSIMISTIC_WRITE` lock on tender, transitions `CLOSED -> AWARDED` via `TenderStateMachine`, marks winning bid `AWARDED` and competing active bids `REJECTED`, persists `ApprovalDecision(APPROVED)` + single `ContractAward` (`uq_contract_awards_tender`), logs `APPROVAL_APPROVED`, and emits post-commit `TenderDecisionRecordedEvent` + `ContractAwardedEvent`. Rejects repeat/concurrent approvals with `409 Conflict`. |
+| `POST` | `/api/approvals/{tenderId}/reject` | Owning `BUYER` | `ApprovalDtos.RejectRequest` -> `200 OK` (`ApprovalDtos.ApprovalOutcomeResponse`) | Records `ApprovalDecision` (`RETURNED` default or `REJECTED`) with required non-blank `comments`, logs audit event, emits `TenderDecisionRecordedEvent`, and returns derived stage to `EVALUATING` for committee re-evaluation (`409` if no pending recommendation or already awarded). |
+| `GET` | `/api/awards/tender/{tenderId}` | Authenticated (`ADMIN`, `BUYER`, `SELLER`) | `200 OK` (`ApprovalDtos.AwardResponse`) | Returns finalized `ContractAward` summary (`404` if not awarded). |
+| `GET` | `/api/awards/mine` | Authenticated (`ADMIN`, `BUYER`, `SELLER`) | `200 OK` (`List<ApprovalDtos.AwardResponse>`) | Lists awards scoped to the caller's organization (or all awards for `ADMIN`). |
+| `GET` | `/api/audit/tender/{tenderId}` | `ADMIN` or owning `BUYER` | `200 OK` (`List<ApprovalDtos.AuditEventView>`) | Lists tender lifecycle, evaluation, recommendation, and approval audit events in reverse chronological ID order. |
+
+### 2.6 Actuator & Static Endpoints
 
 | Method | Path | Access | Source | Configuration Notes |
 | --- | --- | --- | --- | --- |
@@ -63,17 +90,8 @@ Implemented in `com.tenderhaat.controller.BidController` using `com.tenderhaat.d
 | `GET` | `/actuator/prometheus` | Public | `micrometer-registry-prometheus` | Exposed via `management.endpoints.web.exposure.include: health,prometheus` |
 | `GET` | `/`, `/index.html`, `/app.js`, `/styles.css`, `/favicon.svg` | Public | Static resources | Served under strict Content-Security-Policy headers configured in `SecurityConfig` |
 
-### 2.5 Security & Persistence Architecture Notes
+### 2.7 Security, Lifecycle & Persistence Notes
 
-- **Stateless Security:** `SecurityConfig` disables CSRF (Bearer-only, no cookies), sets `SessionCreationPolicy.STATELESS`, enforces role boundaries across `/api/admin/**` (`ADMIN`), `/api/tenders/**` (`BUYER` for `/mine`, `POST` create/publish/close/cancel, `PUT`, `DELETE`; public `GET /api/tenders` and `GET /api/tenders/{id}` with service-level visibility guards), `/api/bids/**` (`SELLER` for `/mine`, `POST`, `PUT`, `DELETE`; `BUYER`/`ADMIN` for `/tender/**`; `SELLER`/`BUYER`/`ADMIN` with service confidentiality checks for `/api/bids/{id}`), `/api/evaluations/**` (`ADMIN`), and `/api/approvals/**` (`ADMIN` / `BUYER`), and returns JSON `Problem` payloads on `401`/`403`.
-- **PostgreSQL & Flyway Schema:** Configured in `src/main/resources/application.yml` with `spring.jpa.hibernate.ddl-auto: validate` and `spring.flyway.enabled: true`.
-  - `V1__init_schema.sql` creates 11 normalized tables: `organizations`, `users`, `roles`, `user_roles`, `tenders`, `bids`, `bid_evaluations`, `approval_decisions`, `contract_awards`, `revoked_tokens`, and `audit_logs`, with foreign-key constraints, unique constraints (`users.email`, `bids(tender_id, supplier_org_id)`, `revoked_tokens.token_jti`, etc.), and supporting indexes.
-  - `V2__seed_roles.sql` seeds the canonical `ADMIN`, `BUYER`, and `SELLER` roles.
-- **Sealed-Bid Confidentiality in Persistence:** `BidRepository` only exposes supplier-scoped queries (`findByTenderIdAndSupplierOrgId`, `findBySupplierOrgIdOrderBySubmittedAtDesc`) and post-closing status-scoped queries (`findOpenedBidsByTenderId` for `CLOSED`/`AWARDED` tenders, or `findByTenderIdAndTenderStatusIn`).
-- **Pending Adapter Wiring:** `AuthAccountGateway` and `RevokedTokenStore` remain intentionally unimplemented in this layer; `UserRepository`, `RoleRepository`, and `RevokedTokenRepository` provide the query methods needed to wire them.
-
----
-
-## 3. Contract Maintenance Policy
-
-As remaining domain controllers (`EvaluationController`, `ApprovalController`, `DashboardController`) are merged, each route, HTTP method, role requirement, request/response DTO, and error contract will be documented here directly from the merged Java source files.
+- **Five-State Lifecycle Compatibility:** `TenderStatus` remains `DRAFT`, `PUBLISHED`, `CLOSED`, `AWARDED`, `CANCELLED` without altering `V1__init_schema.sql`. Intermediate procurement progress (`PENDING_EVALUATION`, `EVALUATING`, `PENDING_APPROVAL`) is derived deterministically from `BidEvaluation`, `AuditLog` (`RECOMMENDATION_SUBMITTED` / `APPROVAL_*`), `ApprovalDecision`, and `ContractAward` records.
+- **Concurrency & Single-Award Integrity:** `TenderRepository.findLockedById` (`PESSIMISTIC_WRITE`) serializes concurrent approval/recommendation/evaluation requests on a tender, reinforced by PostgreSQL `uq_contract_awards_tender` and `uq_bid_evaluation_bid_evaluator`.
+- **Observer Notifications (`ProcurementNotificationObserver`):** Uses `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` to dispatch `NotificationMessage` payloads to `NotificationChannel` beans only after database transactions commit.
