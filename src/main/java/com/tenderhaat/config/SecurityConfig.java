@@ -60,6 +60,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/tenders/**").hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.DELETE, "/api/tenders/**").hasRole(SecurityRoles.BUYER)
                 .requestMatchers(HttpMethod.GET, "/api/bids/mine").hasRole(SecurityRoles.SELLER)
+                .requestMatchers(HttpMethod.GET, "/api/bids/tender/**").hasAnyRole(SecurityRoles.BUYER, SecurityRoles.ADMIN)
+                .requestMatchers(HttpMethod.GET, "/api/bids/*").hasAnyRole(SecurityRoles.SELLER, SecurityRoles.BUYER, SecurityRoles.ADMIN)
                 .requestMatchers(HttpMethod.POST, "/api/bids").hasRole(SecurityRoles.SELLER)
                 .requestMatchers(HttpMethod.PUT, "/api/bids/**").hasRole(SecurityRoles.SELLER)
                 .requestMatchers(HttpMethod.DELETE, "/api/bids/**").hasRole(SecurityRoles.SELLER)

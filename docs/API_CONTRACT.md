@@ -6,9 +6,10 @@ TenderHaat currently provides:
 - **Authentication & Authorization Layer (`AuthController`, `SecurityConfig`, `JwtService`, `AuthService`):** Stateless Bearer JWT authentication, role-based route authorization (`ADMIN`, `BUYER`, `SELLER`), and `GlobalExceptionHandler.Problem` sanitized error responses. Detailed auth request/response payloads are specified in [AUTH_API_CONTRACT.md](AUTH_API_CONTRACT.md).
 - **Database Schema & Persistence Layer (Flyway + JPA):** Versioned PostgreSQL migrations (`src/main/resources/db/migration/V1__init_schema.sql` and `V2__seed_roles.sql`), JPA entities (`com.tenderhaat.domain.model`), and Spring Data JPA repositories (`com.tenderhaat.domain.repository`).
 - **Tender Management Layer (`TenderController`, `TenderService`, `TenderStateMachine`, `TenderSpecifications`):** Buyer-owned draft CRUD, publishing, post-deadline closing, pre-award cancellation, and public specification-filtered tender browsing across the five persisted `TenderStatus` values (`DRAFT`, `PUBLISHED`, `CLOSED`, `AWARDED`, `CANCELLED`).
+- **Sealed Bidding Layer (`BidController`, `BidService`, `BidValidationChain`):** Seller bid submission, own-bid viewing, updates, soft withdrawal/resubmission before deadline via Chain of Responsibility validation, and strict pre-closing confidentiality.
 - **Actuator Management Endpoints:** Health probes and Prometheus metrics.
 
-> Bid, Evaluation, Approval, and Dashboard REST controllers are still pending implementation; their contracts will be added here as those controllers are merged.
+> Evaluation, Approval, and Dashboard REST controllers are still pending implementation; their contracts will be added here as those controllers are merged.
 
 ---
 
@@ -41,7 +42,20 @@ Implemented in `com.tenderhaat.controller.TenderController` using `com.tenderhaa
 | `POST` | `/api/tenders/{id}/close` | Owning `BUYER` | `200 OK` (`TenderDtos.TenderDetailResponse`) | Transitions `PUBLISHED -> CLOSED` via `TenderStateMachine` only when UTC `now >= submissionDeadline` (`409` if premature or invalid state); records `TENDER_CLOSED` in `audit_logs`. |
 | `POST` | `/api/tenders/{id}/cancel` | Owning `BUYER` | Optional `TenderDtos.CancelTenderRequest` -> `200 OK` (`TenderDtos.TenderDetailResponse`) | Transitions `DRAFT`, `PUBLISHED`, or `CLOSED` -> `CANCELLED` (`409` for terminal `AWARDED`/`CANCELLED`); records `TENDER_CANCELLED` in `audit_logs`. |
 
-### 2.3 Actuator & Static Endpoints
+### 2.3 Sealed Bidding Endpoints (`/api/bids`)
+
+Implemented in `com.tenderhaat.controller.BidController` using `com.tenderhaat.dto.BidDtos`, `com.tenderhaat.service.BidService`, and the Chain of Responsibility validation pipeline (`com.tenderhaat.pattern.BidValidationChain`):
+
+| Method | Path | Access | Request / Response | Notes |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/bids` | `SELLER` (with supplier org) | `BidDtos.SubmitBidRequest` -> `201 Created` (`BidDtos.BidResponse`) | Submits a sealed bid on a `PUBLISHED` tender strictly before `submissionDeadline`. Enforces `amount > 0`, `amount <= estimatedBudget`, non-blank `technicalProposal`, no self-bidding on own buyer org, and one active bid per `(tender_id, supplier_org_id)` (`409` on duplicate active bid; reactivates a prior `WITHDRAWN` bid if before deadline). Logs masked `AuditLog` without price/proposal text. |
+| `GET` | `/api/bids/mine` | `SELLER` | `200 OK` (`List<BidDtos.BidResponse>`) | Lists only bids belonging to the authenticated seller's supplier organization. |
+| `GET` | `/api/bids/{id}` | `SELLER` (own) / `BUYER` (owner, post-close) / `ADMIN` (post-close) | `200 OK` (`BidDtos.BidResponse`) | `SELLER` can view only their own organization's bid (`403` for competitors). `BUYER` (owning org only) and `ADMIN` can view only after `submissionDeadline` and tender closure (`CLOSED` or `AWARDED`), excluding `WITHDRAWN` bids (`403` otherwise). |
+| `PUT` | `/api/bids/{id}` | Owning `SELLER` | `BidDtos.UpdateBidRequest` -> `200 OK` (`BidDtos.BidResponse`) | Updates amount and technical proposal for an active `SUBMITTED` bid while tender is `PUBLISHED` and before `submissionDeadline` (`403` for non-owner, `409` if withdrawn/closed/expired). |
+| `DELETE` | `/api/bids/{id}` | Owning `SELLER` | `204 No Content` | Soft-withdraws an active `SUBMITTED` bid (`BidStatus.WITHDRAWN`) while tender is `PUBLISHED` and before `submissionDeadline` (`403` for non-owner, `409` if already withdrawn/closed/expired). |
+| `GET` | `/api/bids/tender/{tenderId}` | Owning `BUYER` or `ADMIN` | `200 OK` (`List<BidDtos.BidResponse>`) | **Sealed-bid barrier:** returns `403 Forbidden` if tender is `DRAFT`, `PUBLISHED`, `CANCELLED`, or `now < submissionDeadline`. Returns non-withdrawn bids once tender is `CLOSED` or `AWARDED` and past deadline. |
+
+### 2.4 Actuator & Static Endpoints
 
 | Method | Path | Access | Source | Configuration Notes |
 | --- | --- | --- | --- | --- |
@@ -49,9 +63,9 @@ Implemented in `com.tenderhaat.controller.TenderController` using `com.tenderhaa
 | `GET` | `/actuator/prometheus` | Public | `micrometer-registry-prometheus` | Exposed via `management.endpoints.web.exposure.include: health,prometheus` |
 | `GET` | `/`, `/index.html`, `/app.js`, `/styles.css`, `/favicon.svg` | Public | Static resources | Served under strict Content-Security-Policy headers configured in `SecurityConfig` |
 
-### 2.4 Security & Persistence Architecture Notes
+### 2.5 Security & Persistence Architecture Notes
 
-- **Stateless Security:** `SecurityConfig` disables CSRF (Bearer-only, no cookies), sets `SessionCreationPolicy.STATELESS`, enforces role boundaries across `/api/admin/**` (`ADMIN`), `/api/tenders/**` (`BUYER` for `/mine`, `POST` create/publish/close/cancel, `PUT`, `DELETE`; public `GET /api/tenders` and `GET /api/tenders/{id}` with service-level visibility guards), `/api/bids/**` (`SELLER`), `/api/evaluations/**` (`ADMIN`), and `/api/approvals/**` (`ADMIN` / `BUYER`), and returns JSON `Problem` payloads on `401`/`403`.
+- **Stateless Security:** `SecurityConfig` disables CSRF (Bearer-only, no cookies), sets `SessionCreationPolicy.STATELESS`, enforces role boundaries across `/api/admin/**` (`ADMIN`), `/api/tenders/**` (`BUYER` for `/mine`, `POST` create/publish/close/cancel, `PUT`, `DELETE`; public `GET /api/tenders` and `GET /api/tenders/{id}` with service-level visibility guards), `/api/bids/**` (`SELLER` for `/mine`, `POST`, `PUT`, `DELETE`; `BUYER`/`ADMIN` for `/tender/**`; `SELLER`/`BUYER`/`ADMIN` with service confidentiality checks for `/api/bids/{id}`), `/api/evaluations/**` (`ADMIN`), and `/api/approvals/**` (`ADMIN` / `BUYER`), and returns JSON `Problem` payloads on `401`/`403`.
 - **PostgreSQL & Flyway Schema:** Configured in `src/main/resources/application.yml` with `spring.jpa.hibernate.ddl-auto: validate` and `spring.flyway.enabled: true`.
   - `V1__init_schema.sql` creates 11 normalized tables: `organizations`, `users`, `roles`, `user_roles`, `tenders`, `bids`, `bid_evaluations`, `approval_decisions`, `contract_awards`, `revoked_tokens`, and `audit_logs`, with foreign-key constraints, unique constraints (`users.email`, `bids(tender_id, supplier_org_id)`, `revoked_tokens.token_jti`, etc.), and supporting indexes.
   - `V2__seed_roles.sql` seeds the canonical `ADMIN`, `BUYER`, and `SELLER` roles.
@@ -62,4 +76,4 @@ Implemented in `com.tenderhaat.controller.TenderController` using `com.tenderhaa
 
 ## 3. Contract Maintenance Policy
 
-As remaining domain controllers (`BidController`, `EvaluationController`, `ApprovalController`, `DashboardController`) and adapter implementations are merged, each route, HTTP method, role requirement, request/response DTO, and error contract will be documented here directly from the merged Java source files.
+As remaining domain controllers (`EvaluationController`, `ApprovalController`, `DashboardController`) are merged, each route, HTTP method, role requirement, request/response DTO, and error contract will be documented here directly from the merged Java source files.
