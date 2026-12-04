@@ -11,20 +11,76 @@ TenderHaat is a role-based e-tendering and bid evaluation platform designed for 
 
 - **Language & Runtime:** Java 21
 - **Framework:** Spring Boot 3.5 (Web, Data JPA, Security, Validation, Actuator)
-- **Database & Migrations:** PostgreSQL, Flyway
+- **Database & Migrations:** PostgreSQL 16, Flyway
 - **Authentication:** Stateless JWT (`java-jwt`) & BCrypt
-- **Build & CI:** Apache Maven, GitHub Actions
+- **Containerization & CI:** Docker (multi-stage Java 21), Docker Compose, Apache Maven, GitHub Actions
 
 ## Prerequisites
 
-- Java 21 (Temurin / OpenJDK 21)
+- Java 21 (Eclipse Temurin / OpenJDK 21 — ensure `JAVA_HOME` points to JDK 21)
 - Apache Maven 3.9+
+- PostgreSQL 16 (for local `mvn clean verify` against `tenderhaat_test`)
+- Docker Engine & Docker Compose v2+ (for containerized execution)
 
-## Build & Verify
+## Environment Configuration
+
+Copy the environment template and set real local values (never commit `.env`):
 
 ```bash
+cp .env.example .env
+```
+
+Required variables for runtime and Docker Compose:
+
+- `DB_NAME`, `DB_USER`, `DB_PASSWORD`: PostgreSQL database name and credentials.
+- `APP_JWT_SECRET`: HMAC-SHA256 signing secret (minimum 32 characters).
+- `APP_JWT_EXPIRY_MINUTES`: JWT lifetime in minutes (default `120`).
+- `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`: Optional initial `ADMIN` account bootstrap (password must be at least 12 characters when set).
+
+## Build & Verify (Maven)
+
+```bash
+# Run unit & WebMvc tests only (no PostgreSQL required)
+mvn -B -ntp test
+
+# Run full build including Flyway migrations and PostgreSQL-backed integration tests
 mvn -B -ntp clean verify
 ```
+
+Integration tests use the `test` profile (`src/test/resources/application-test.yml`) targeting `TEST_DB_URL` (default `jdbc:postgresql://localhost:5432/tenderhaat_test`).
+
+## Run with Docker & Docker Compose
+
+1. Ensure `.env` exists with valid `DB_USER`, `DB_PASSWORD`, and `APP_JWT_SECRET` (minimum 32 characters).
+2. Build and start PostgreSQL 16 and the Spring Boot application:
+
+```bash
+docker compose up --build -d
+```
+
+3. Check container health and application readiness:
+
+```bash
+docker compose ps
+curl http://localhost:8080/actuator/health
+```
+
+- PostgreSQL data is persisted in the named `postgres_data` volume across restarts.
+- `app` waits for PostgreSQL `pg_isready` health before starting and exposes `/actuator/health` and `/actuator/prometheus`.
+- Stop containers while preserving database state: `docker compose down` (or `docker compose down -v` to also remove the `postgres_data` volume).
+
+To build the production multi-stage image directly:
+
+```bash
+docker build -t tenderhaat:local .
+```
+
+## CI Pipeline
+
+`.github/workflows/ci.yml` runs on pushes (`feature/**`, `develop`, `main`) and pull requests:
+
+1. **`Java 21 tests and package`**: provisions a `postgres:16-alpine` service container (`tenderhaat_test`) and runs `mvn -B -ntp clean verify`.
+2. **`Docker image build`** (`needs: test`): runs only after Maven and PostgreSQL verification passes, validates `docker compose --env-file .env.example config`, and builds the Docker image.
 
 ## Collaboration Workflow
 

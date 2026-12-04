@@ -45,3 +45,20 @@ jobs:
           TEST_DB_USERNAME: postgres
           TEST_DB_PASSWORD: postgres
         run: mvn -B -ntp clean verify
+
+  docker:
+    name: Docker image build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example config > /dev/null
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: docker build -t tenderhaat:ci .
