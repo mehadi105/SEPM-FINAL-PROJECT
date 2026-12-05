@@ -1260,6 +1260,20 @@
       setTenderFeedback("seller", "That submission is not in your own-bid list. Refresh and try again.", "error");
       return;
     }
+    if (action === "view-award") {
+      try {
+        const award = await request(`/api/awards/tender/${encodeURIComponent(bid.tenderId)}`, { token: sessionToken });
+        if (!award || award.tenderId !== bid.tenderId) throw new ApiError(200, "The award response did not match the API contract.");
+        const result = document.querySelector(`[data-seller-award-result="${CSS.escape(String(bid.id))}"]`);
+        if (result) {
+          result.innerHTML = awardCard(award);
+          result.hidden = false;
+        }
+      } catch (error) {
+        setTenderFeedback("seller", formatApiError(error), "error");
+      }
+      return;
+    }
     if (action === "edit-bid") {
       const card = document.querySelector(`[data-bid-id="${CSS.escape(String(id))}"]`)?.closest(".tender-card");
       if (card) {
@@ -1267,20 +1281,6 @@
           const tender = await request(`/api/tenders/${encodeURIComponent(bid.tenderId)}`);
           if (tender.status !== "PUBLISHED" || tender.biddingOpen !== true) {
             setTenderFeedback("seller", "This tender is no longer open for bid changes.", "error");
-            return;
-          }
-          if (action === "view-award") {
-            try {
-              const award = await request(`/api/awards/tender/${encodeURIComponent(bid.tenderId)}`, { token: sessionToken });
-              if (!award || award.tenderId !== bid.tenderId) throw new ApiError(200, "The award response did not match the API contract.");
-              const result = document.querySelector(`[data-seller-award-result="${CSS.escape(String(bid.id))}"]`);
-              if (result) {
-                result.innerHTML = awardCard(award);
-                result.hidden = false;
-              }
-            } catch (error) {
-              setTenderFeedback("seller", formatApiError(error), "error");
-            }
             return;
           }
           showSellerBidForm(card, tender, bid);
