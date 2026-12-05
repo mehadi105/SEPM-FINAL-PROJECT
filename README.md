@@ -75,12 +75,15 @@ To build the production multi-stage image directly:
 docker build -t tenderhaat:local .
 ```
 
-## CI Pipeline
+## CI/CD & Render Deployment
 
 `.github/workflows/ci.yml` runs on pushes (`feature/**`, `develop`, `main`) and pull requests:
 
 1. **`Java 21 tests and package`**: provisions a `postgres:16-alpine` service container (`tenderhaat_test`) and runs `mvn -B -ntp clean verify`.
 2. **`Docker image build`** (`needs: test`): runs only after Maven and PostgreSQL verification passes, validates `docker compose --env-file .env.example config`, and builds the Docker image.
+3. **`Deploy to Render`** (`needs: [test, docker]`, `main` push only): triggers `RENDER_DEPLOY_HOOK_URL` inside the protected `production` GitHub Actions environment and optionally polls `/actuator/health`.
+
+Render infrastructure is declared in `render.yaml` (Docker web service + PostgreSQL 16 database). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render secret configuration and protected environment setup.
 
 ## Collaboration Workflow
 

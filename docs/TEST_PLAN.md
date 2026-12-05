@@ -1,123 +1,119 @@
 # TenderHaat — Testing Plan & Evidence Matrix
 
-## 1. Current Repository Test Status
+## 1. Phase 4 Verified Test Inventory (`develop` + `feature/phase4-integration-release-1707055`)
 
-- **Implemented Unit & WebMvc Tests (`src/test/java/com/tenderhaat/unit/`, 43 tests):**
-  - `AdminBootstrapTest` (3 tests): skipped when bootstrap env vars are unset, fail-fast on incomplete/weak credentials, and encoded `ADMIN` user creation.
-  - `AuthServiceContractTest` (6 tests): registration role validation, `companyName` requirement for `BUYER` and `SELLER`, unsupported role rejection, delegated registration/login, unavailable gateway `503` behavior, and bearer logout validation.
-  - `JwtServiceTest` (6 tests): secret/expiry validation, token issuance/verification with `jti` and `uid`, tampered/malformed token rejection, clock-based expiration, `RevokedTokenStore` delegation, and `503` when store is unavailable.
-  - `PasswordEncoderTest` (2 tests): BCrypt cost `12` configuration and salt uniqueness/verification.
-  - `SecurityConfigAndAuthControllerTest` (7 tests): `@WebMvcTest` verification of JSON `401` responses, CSP headers, `/api/auth/me`, forbidden `ADMIN` self-registration, payload validation `400`, RBAC across `ADMIN`/`BUYER`/`SELLER`, and `/api/auth/logout`.
-  - `TenderControllerSecurityTest` (3 tests): `@WebMvcTest` verification of public `/api/tenders`, `BUYER`-only route protection (`/api/tenders/mine`, create/update/delete/publish/close/cancel), and `400` payload validation.
-  - `TenderServiceTest` (6 tests): draft creation + audit log, validation/conflict/role checks, buyer own-list & budget bounds, draft/cancelled/public visibility, owning-buyer edit/delete guards, and publish/close/cancel rules.
-  - `TenderSpecificationsTest` (4 tests): public visibility filtering (`PUBLISHED`/`CLOSED`/`AWARDED`), `DRAFT`/`CANCELLED` disjunction blocking, wildcard-escaped search text, and combined browse predicates.
-  - `TenderStateMachineTest` (6 tests): legal transitions, deadline/budget checks on publish, premature close rejection, pre-award cancellation, non-draft edit blocks, and transition matrix invariants.
-- **Implemented PostgreSQL & Flyway Integration Tests (`src/test/java/com/tenderhaat/integration/`, 14 tests):**
-  - `AuthIntegrationIT` (6 tests): `@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("test")` verifying buyer/seller registration with dedicated organizations, login + `/api/auth/me`, duplicate email/org & `ADMIN` self-registration rejection, disabled account blocking, persistent token revocation in `revoked_tokens`, and bootstrapped `ADMIN` sign-in.
-  - `DatabaseMigrationAndRepositoryIT` (6 tests): `@DataJpaTest` + `@ActiveProfiles("test")` + `@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)` running against real PostgreSQL (`tenderhaat_test`) and verifying Flyway `V1__init_schema.sql` and `V2__seed_roles.sql`, Hibernate `ddl-auto=validate`, `User`/`Role`/`Organization` persistence, unique email and `(tender_id, supplier_org_id)` constraints, `BidRepository` confidentiality scoping, full tender-to-award persistence, and `RevokedToken` + `AuditLog` persistence.
-  - `IntegrationFixturesIT` (2 tests, extending reusable `AbstractControllerIntegrationTest` + `IntegrationTestFixtures`): verifies `/actuator/health` (`UP`) and reusable FK-safe cleanup plus `BUYER`/`SELLER`/`ADMIN`, `Tender`, and `Bid` fixture provisioning against real PostgreSQL for upcoming controller integration tests.
-- **Reusable Integration-Test Fixtures (`src/test/java/com/tenderhaat/integration/fixture/`):**
-  - `AbstractControllerIntegrationTest`: shared `@SpringBootTest`, `@AutoConfigureMockMvc`, `@ActiveProfiles("test")`, JWT/admin test properties, FK-safe reset lifecycle, and `MockMvc` JSON/Bearer request helpers.
-  - `IntegrationTestFixtures`: reusable helpers to register/authenticate `BUYER`, `SELLER`, and bootstrapped `ADMIN` actors and persist `Tender` (`PUBLISHED`, expired `PUBLISHED`, `CLOSED`, `DRAFT`) and `Bid` fixtures.
-- **CI Workflow (`.github/workflows/ci.yml`):** Provisions a `postgres:16-alpine` service container (`tenderhaat_test` on port `5432`) and runs `mvn -B -ntp clean verify` on `ubuntu-latest` with Java 21 under the `Java 21 tests and package` check, followed by the `Docker image build` job (`needs: test`) validating `docker compose --env-file .env.example config` and building the multi-stage `Dockerfile`.
+### 1.1 Merged Backend & UI Prerequisites Verified on `develop`
 
-> Never report tests, PostgreSQL connections, Flyway migrations, or Docker builds as passing unless they have been genuinely executed and observed.
+All required backend and UI pull requests are merged into `develop` (head `5274219`):
+- PR #6 (`feature/day1-scope-2207104`): Architecture, scope, and API contracts
+- PR #7 (`feature/day2-db-schema-1707055`): PostgreSQL schema, Flyway `V1` + `V2`, JPA entities & repositories
+- PR #8 (`feature/day2-auth-ui-2207092`): Authentication UI forms & API wiring
+- PR #9 (`feature/phase3-auth-persistence-2207105`): PostgreSQL `AuthAccountGateway`, `RevokedTokenStore`, `AdminBootstrap`
+- PR #10 (`feature/phase3-tender-core-2207104`): `TenderStateMachine`, `TenderSpecifications`, `TenderService`, `TenderController`
+- PR #11 (`feature/phase3-docker-ci-1707055`): Multi-stage `Dockerfile`, `docker-compose.yml`, GitHub Actions CI
+- PR #12 (`feature/phase3-buyer-ui-2207092`): Buyer tender dashboard & public browsing UI
+- PR #13 (`feature/phase4-sealed-bidding-2207104`): `BidValidationChain`, `BidService`, `BidController`
+- PR #14 (`feature/phase4-evaluation-awards-2207105`): Scoring strategies/factory, `EvaluationService`, `ApprovalService`, `EvaluationController`, `ApprovalController`, `AwardController`, `AuditController`, observer notifications
 
----
+### 1.2 Maven Surefire Unit & WebMvc Slice Tests (68 Total)
 
-## 2. Planned Test Suites (Remaining Modules)
+| Category | Test Class | Count | Scope |
+| --- | --- | ---: | --- |
+| **Service-Layer Unit** | `AuthServiceContractTest` | 6 | Registration/role rules, gateway delegation, `503` handling, bearer logout |
+| **Service-Layer Unit** | `TenderServiceTest` | 6 | Draft creation, visibility, ownership, publish/close/cancel rules |
+| **Service-Layer Unit** | `BidServiceTest` | 5 | Sealed bid submission, duplicate/withdrawal handling, confidentiality, opening |
+| **Service-Layer Unit** | `EvaluationServiceTest` | 4 | Pre-closure guard, duplicate/withdrawn rejection, CRUD + audit, deterministic ranking |
+| **Service-Layer Unit** | `ApprovalServiceTest` | 3 | Justification rules, buyer ownership + award/event emission, return/re-evaluation |
+| *Subtotal (Service-Layer)* | *5 service test classes* | **24** | *Exceeds teacher minimum of 20 service-layer unit tests* |
+| **Pattern / Security / Config** | `AdminBootstrapTest` | 3 | Env-var skip, fail-fast weak/incomplete config, BCrypt `ADMIN` creation |
+| **Pattern / Security / Config** | `BidValidationChainTest` | 6 | Chain of Responsibility short-circuiting across eligibility, state, deadline, budget |
+| **Pattern / Security / Config** | `JwtServiceTest` | 6 | HMAC-SHA256 issuance/verification, clock expiration, `RevokedTokenStore` |
+| **Pattern / Security / Config** | `PasswordEncoderTest` | 2 | BCrypt cost 12 and salt uniqueness |
+| **Pattern / Security / Config** | `ScoringStrategyAndFactoryTest` | 4 | Factory resolution, weight normalization, `WEIGHTED_SCORE`, `QCBS`, `LOWEST_PRICE` |
+| **Pattern / Security / Config** | `TenderSpecificationsTest` | 4 | Public visibility exclusions, wildcard escaping, combined browse filters |
+| **Pattern / Security / Config** | `TenderStateMachineTest` | 6 | Legal state transitions, deadline/budget checks, terminal state guards |
+| **WebMvc Security Slices** | `SecurityConfigAndAuthControllerTest` | 7 | JSON `401`, CSP headers, `/api/auth/me`, RBAC, `/api/auth/logout` |
+| **WebMvc Security Slices** | `TenderControllerSecurityTest` | 3 | Public browse vs `BUYER`-only route gates and `400` validation |
+| **WebMvc Security Slices** | `BidControllerSecurityTest` | 2 | `SELLER`/`BUYER`/`ADMIN` bid route gates and `400` validation |
+| **WebMvc Security Slices** | `EvaluationAndApprovalControllerSecurityTest` | 1 | `ADMIN`/`BUYER`/`SELLER` route gates across evaluation, approval, audit routes |
+| **Total Surefire** | **16 unit/slice test classes** | **68** | **0 failures, 0 errors, 0 skipped** |
 
-### 2.1 Service Unit Tests Status
+> Note: Counting `com.tenderhaat.service.*` alone yields 18 tests (`TenderServiceTest`: 6, `BidServiceTest`: 5, `EvaluationServiceTest`: 4, `ApprovalServiceTest`: 3); including `AuthServiceContractTest` (6) gives **24** service-layer unit tests (and 30 if `JwtServiceTest` is included).
 
-| Test Class | Target Methods | Scope | Current Status |
-| --- | ---: | --- | --- |
-| `TenderServiceTest` | 6 | Ownership checks, publishing rules, closing, cancellation, visibility, draft edit/delete | Implemented (6 tests passing) |
-| `BidServiceTest` | 11 | Role restrictions, validation chain, sealed confidentiality, deadline checks | Planned (not implemented) |
-| `EvaluationServiceTest` | 6 | Evaluator role checks, duplicate review prevention, scoring, compliance threshold | Planned (not implemented) |
-| `ApprovalServiceTest` | 7 | Award approval workflow, unauthorized approval rejection, repeat decision prevention, re-evaluation | Planned (not implemented) |
-| `DashboardServiceTest` | 2 | Role-sensitive summary statistics | Planned (not implemented) |
+### 1.3 Maven Failsafe PostgreSQL + Flyway Integration Tests (29 Total)
 
-### 2.2 Design-Pattern Unit Tests
+Controller integration tests (`MockMvc` + Spring Security + PostgreSQL) are counted separately from repository integration tests (`@DataJpaTest`):
 
-- `TenderStateMachineTest` (6 tests) and `TenderSpecificationsTest` (4 tests) are implemented and passing.
-- Remaining planned unit tests cover bid validation chain short-circuiting, weighted scoring calculations, and lowest-price threshold checks. (**Current Status:** Planned — not implemented.)
+| Category | Test Class | Count | Scope |
+| --- | --- | ---: | --- |
+| **Controller / API Integration** | `AuthIntegrationIT` | 6 | Buyer/seller registration, login + `/api/auth/me`, conflicts, disabled accounts, persistent token revocation, bootstrapped `ADMIN` |
+| **Controller / API Integration** | `EvaluationApprovalAwardIT` | 3 | Full post-closure eval/recommend/approve/award/notification flow, buyer return/re-eval loop, concurrent approval locking |
+| **Controller / API Integration** | `IntegrationFixturesIT` | 2 | `/actuator/health` (`UP`) and fixture provisioning/visibility |
+| **Controller / API Integration** | `TenderHaatApiIntegrationIT` | 12 | Registration/login/logout, unauthorized tender creation, role restrictions, buyer ownership, tender deadlines, bid budget/role checks, duplicate bids + resubmission, bid deadlines, sealed bid confidentiality, evaluation access, approval ownership, contract award + audit logs, return-for-re-evaluation |
+| *Subtotal (Controller IT)* | *4 controller IT classes* | **23** | *Exceeds minimum 10 controller-level integration tests (`TenderHaatApiIntegrationIT` alone provides 12)* |
+| **Repository / Flyway IT** | `DatabaseMigrationAndRepositoryIT` | 6 | `@DataJpaTest`: Flyway `V1`+`V2`, Hibernate `ddl-auto=validate`, unique constraints, sealed-bid query scoping, award/audit persistence |
+| **Total Failsafe** | **5 integration test classes** | **29** | **0 failures, 0 errors, 0 skipped** |
 
-### 2.3 Planned End-to-End HTTP Integration Tests (`TenderHaatApiIntegrationTest`)
-
-- **Target class:** `TenderHaatApiIntegrationTest` extending `AbstractControllerIntegrationTest` (`@SpringBootTest`, `@AutoConfigureMockMvc`, `test` profile, `tenderhaat_test`, Flyway) using `IntegrationTestFixtures`. (**Current Status:** Planned — awaiting `BidController`, `EvaluationController`, and `ApprovalController`.)
-- **Planned scenarios:**
-  1. Public active tender listing succeeds.
-  2. Anonymous tender creation is rejected.
-  3. Non-buyer role is forbidden from creating tenders.
-  4. Buyer can create a draft tender.
-  5. Public user cannot read a draft tender.
-  6. Supplier can submit a sealed bid.
-  7. Duplicate supplier bid on the same tender is rejected.
-  8. Buyer cannot open bids before the submission deadline.
-  9. Another supplier cannot read a competitor's bid.
-  10. Another supplier cannot edit a competitor's bid.
-  11. Supplier can update own bid before closing.
-  12. Supplier can withdraw own bid before closing.
-  13. Bid evaluation is blocked until deadline and tender closure.
-  14. Administrator can evaluate a closed bid.
-  15. Administrator self-registration is blocked.
-  16. Invalid tender criteria weight sum is rejected.
-  17. Valid login succeeds and issues an access token.
-  18. Unrelated buyer cannot approve an award.
-  19. Expired bidding window rejects new bids.
-  20. Buyer can open bids after tender closure.
+**Combined `mvn -B -ntp clean verify` total:** **97 tests** (68 Surefire + 29 Failsafe), **0 failures, 0 errors, 0 skipped**.
 
 ---
 
-## 3. Database & Environment Configuration for Testing
-
-### 3.1 Database Isolation
+## 2. Database & Environment Configuration for Testing
 
 | Purpose | Configuration File | Default URL | Default Database |
 | --- | --- | --- | --- |
 | Primary / Local Runtime | `src/main/resources/application.yml` | `${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:tenderhaat}}` | `${DB_NAME:tenderhaat}` |
 | Automated Tests (`test` profile) | `src/test/resources/application-test.yml` | `${TEST_DB_URL:jdbc:postgresql://localhost:5432/tenderhaat_test}` | `tenderhaat_test` |
 
-- Database credentials (`DB_USERNAME`/`DB_USER`, `DB_PASSWORD`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD`), JWT settings (`APP_JWT_SECRET`, `APP_JWT_EXPIRY_MINUTES`), and bootstrap admin settings (`BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`) must come from environment variables in production/shared environments (`.env.example` provides placeholders; never commit `.env`).
-- Automated tests target the separate `tenderhaat_test` database (never the primary `tenderhaat` runtime database). `DatabaseMigrationAndRepositoryIT` runs with `@ActiveProfiles("test")` and rolls back each test transaction cleanly; `AuthIntegrationIT` and `IntegrationFixturesIT` clean domain rows between tests while preserving Flyway-seeded `roles` and the bootstrapped admin user.
-
-### 3.2 Execution Flow
+- Credentials (`DB_USER`/`DB_USERNAME`, `DB_PASSWORD`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD`), `APP_JWT_SECRET`, and `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` are supplied strictly via environment variables (never committed; `.env.example` provides placeholders).
 
 ```bash
-# Run unit tests only (no PostgreSQL required)
+# Run unit & WebMvc tests only
 mvn -B -ntp test
 
 # Run full build including Flyway + PostgreSQL integration tests (requires tenderhaat_test on localhost:5432)
 mvn -B -ntp clean verify
 
-# Validate Docker Compose config and build container image
+# Validate Docker Compose config, build image, and start stack
 docker compose --env-file .env.example config
 docker build -t tenderhaat:local .
+docker compose up --build -d
 ```
 
-The CI workflow `.github/workflows/ci.yml` runs a `postgres:16-alpine` service container (`tenderhaat_test`) and executes `mvn -B -ntp clean verify` under the `Java 21 tests and package` job before running `Docker image build`.
+---
+
+## 3. Failing-then-Fixed Verification Evidence (Red -> Green)
+
+1. **Intentional Failure Introduced (`cd7b6e1`):** Temporarily altered `ScoringStrategyAndFactoryTest.lowestPriceStrategyScoresLowestCompliantPriceAtHundredAndExcludesNonCompliant` expected score from `80.00` to `81.00`.
+   - **Local Maven Surefire Failure (`mvn -B -ntp test`):**
+     - `ScoringStrategyAndFactoryTest.lowestPriceStrategyScoresLowestCompliantPriceAtHundredAndExcludesNonCompliant:99 expected: <81.00> but was: <80.00>`
+     - `Tests run: 68, Failures: 1, Errors: 0, Skipped: 0` -> `BUILD FAILURE`
+   - **GitHub Actions CI Failure (Run #49):** `https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47540555408`
+     - `Java 21 tests and package`: `failure` (`https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47540555408/job/145737625709`)
+     - `Docker image build`: `skipped` (blocked by `needs: test`)
+2. **Fix Applied (`fbc4c6f`):** Restored expected value `80.00` in `ScoringStrategyAndFactoryTest`.
+   - **Local Maven Full Verification (`mvn -B -ntp clean verify`):** `BUILD SUCCESS` — 68 Surefire + 29 Failsafe = **97 tests passed**, 0 failures, 0 errors, 0 skipped (`01:04 min`).
+   - **GitHub Actions CI Pass (Run #50):** `https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823`
+     - `Java 21 tests and package`: `success` (`https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823/job/145739484880`)
+     - `Docker image build`: `success` (`https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823/job/145740053631`)
+     - `Deploy to Render`: `skipped` (only executes on `push` to `main`)
 
 ---
 
-## 4. Planned Verification & CI Failure-to-Fix Exercise
-
-- **Verified infrastructure checks:** `/actuator/health` readiness/liveness (`{"status":"UP","groups":["liveness","readiness"]}`), Flyway `V1` + `V2` migrations inside PostgreSQL 16 Docker Compose with named `postgres_data` volume, and non-root multi-stage Java 21 image build.
-- **Planned manual verification (pending remaining domain controllers):** verify sealed-bid confidentiality before closing, duplicate-bid and budget-limit rejections, evaluation/approval workflows, and end-to-end token revocation flows.
-- **Planned red-to-green CI demonstration:** once remaining pattern unit tests exist, create a temporary branch that intentionally changes a weighted score expectation from `80.00` to `81.00`, observe a real failing CI run, restore `80.00` in a follow-up commit, and capture the passing CI check before reviewed merge.
-
----
-
-## 5. Evidence Matrix
+## 4. Docker & Deployment Readiness Evidence Matrix
 
 ```text
-Branch:                        feature/phase3-docker-ci-1707055 (targeting develop)
-Local Maven Verification:      mvn -B -ntp clean verify (Temurin JDK 21.0.13.1, PostgreSQL localhost:5432/tenderhaat_test)
-Unit & WebMvc tests (Surefire): 43 passed (AdminBootstrapTest: 3, AuthServiceContractTest: 6, JwtServiceTest: 6, PasswordEncoderTest: 2, SecurityConfigAndAuthControllerTest: 7, TenderControllerSecurityTest: 3, TenderServiceTest: 6, TenderSpecificationsTest: 4, TenderStateMachineTest: 6)
-Integration tests (Failsafe):  14 passed (AuthIntegrationIT: 6, DatabaseMigrationAndRepositoryIT: 6, IntegrationFixturesIT: 2; Flyway V1+V2, Hibernate ddl-auto=validate)
-Build status (`mvn clean verify`): BUILD SUCCESS (57 total tests: 43 unit + 14 IT, 0 failures, 0 errors, 0 skipped; 36.313 s)
-Docker image build:            docker build -t tenderhaat:local . -> exited 0 (maven:3.9-eclipse-temurin-21 -> eclipse-temurin:21-jre-alpine, non-root user)
-Docker Compose config:         docker compose --env-file .env.example config -> exited 0
-Docker Compose runtime test:   postgres:16-alpine (healthy via pg_isready) + app (healthy via /actuator/health -> {"status":"UP","groups":["liveness","readiness"]}); Flyway V1 & V2 applied (success=t); cleaned up with docker compose down -v
-GitHub Actions run URL:        [pending push / PR CI run]
-Render release ID:             [not deployed]
+Branch:                        feature/phase4-integration-release-1707055 (targeting develop)
+Local Maven Verification:      mvn -B -ntp clean verify (Temurin JDK 21.0.13.1, PostgreSQL 16.16 localhost:5432/tenderhaat_test)
+Surefire Unit/WebMvc Tests:    68 passed (Service-layer: 24; Pattern/Security/Config: 31; WebMvc slices: 13)
+Failsafe Integration Tests:    29 passed (Controller/API IT: 23 [TenderHaatApiIntegrationIT: 12, AuthIntegrationIT: 6, EvaluationApprovalAwardIT: 3, IntegrationFixturesIT: 2]; Repository/Flyway IT: 6)
+Build Status:                  BUILD SUCCESS (97 total tests, 0 failures, 0 errors, 0 skipped; 01:04 min)
+Docker Compose Config:         docker compose --env-file .env.example config -> exited 0
+Docker Image Build:            docker build -t tenderhaat:local . -> exited 0 (Docker Engine 29.10.1, multi-stage Java 21, non-root tenderhaat user)
+Docker Compose Runtime Check:  tenderhaat-postgres (postgres:16-alpine, healthy) + tenderhaat-app (healthy)
+Actuator & API Probe:          GET /actuator/health -> {"status":"UP","groups":["liveness","readiness"]}; GET /api/tenders -> HTTP 200
+Flyway & Seed Check:           flyway_schema_history -> 1 (init schema, success=t), 2 (seed roles, success=t); roles -> ADMIN, BUYER, SELLER; cleaned up via docker compose down -v
+CI Red Run (Run #49):          https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47540555408 (failure)
+CI Green Run (Run #50):        https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823 (success)
+Render & Protected Env Status: render.yaml Blueprint + ci.yml protected 'production' environment job ready (docs/DEPLOYMENT.md); live Render deployment not yet triggered (GitHub Environments count = 0; requires repo admin to configure 'production' environment with RENDER_DEPLOY_HOOK_URL secret and Render dashboard admin bootstrap env vars)
 ```
