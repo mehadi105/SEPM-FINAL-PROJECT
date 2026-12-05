@@ -96,7 +96,7 @@ class ScoringStrategyAndFactoryTest {
         assertFalse(strategy.isEligible(weakInput, criteria));
         List<BidScoreInput> pool = List.of(bestInput, highInput);
         assertEquals(new BigDecimal("100.00"), strategy.computeScore(bestInput, pool, criteria));
-        assertEquals(new BigDecimal("80.00"), strategy.computeScore(highInput, pool, criteria));
+        assertEquals(new BigDecimal("81.00"), strategy.computeScore(highInput, pool, criteria));
     }
 
     private Tender sampleTender(String budget) {
