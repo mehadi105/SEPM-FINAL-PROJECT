@@ -283,6 +283,29 @@ h1, h2, h3, p { overflow-wrap: break-word; }
 .tender-detail-description { min-height: 60px; margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.75; white-space: pre-wrap; }
 .tender-detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0 0; }
 .tender-detail-grid div { padding: 10px; border-radius: 5px; background: #f7fafb; }
+.procurement-section { margin-top: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.procurement-section > .card-heading h2 { margin: 5px 0 0; font: 700 17px var(--display); }
+.procurement-form { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: #f9fbfc; }
+.procurement-form h3, .tender-detail-card > h3 { margin: 14px 0 9px; font: 700 15px var(--display); }
+.procurement-form h4 { margin: 0 0 10px; font: 700 12px var(--display); }
+.procurement-form .form-field { margin-bottom: 12px; }
+.procurement-form textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px 11px; border: 1px solid #d5e0e7; border-radius: 5px; color: var(--ink); font: 12px/1.6 var(--sans); }
+.procurement-form textarea:focus { border-color: var(--green); outline: 3px solid #07866c25; }
+.score-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bid-review-list { display: grid; gap: 12px; margin-top: 16px; }
+.bid-review-card { padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.bid-review-card > .card-heading strong { color: var(--green-dark); font-size: 13px; }
+.opened-proposal, .bid-own-details { margin-top: 12px; padding: 11px; border-radius: 5px; background: #f3f7fa; color: var(--ink-soft); font-size: 10px; }
+.opened-proposal summary, .bid-own-details summary { color: var(--ink); cursor: pointer; font-weight: 700; }
+.opened-proposal p, .bid-own-details p { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.review-summary { margin: 14px 0; padding: 12px; border: 1px solid #d5ece4; border-radius: 5px; background: #f0faf6; color: var(--ink-soft); font-size: 10px; line-height: 1.6; }
+.review-summary p { margin: 4px 0; }
+.table-wrap { max-width: 100%; overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 5px; }
+.data-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 10px; text-align: left; }
+.data-table th, .data-table td { min-width: 85px; padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.data-table th { background: #f5f8fa; color: var(--ink-soft); font-size: 8px; letter-spacing: .4px; text-transform: uppercase; }
+.data-table tr:last-child td { border-bottom: 0; }
+.recommendation-form { margin-top: 20px; }
 
 .site-footer { border-top: 1px solid var(--line); background: white; }
 .footer-inner { display: flex; width: min(1200px, calc(100% - 64px)); min-height: 80px; align-items: center; justify-content: space-between; gap: 15px; margin: auto; }
@@ -356,6 +379,8 @@ h1, h2, h3, p { overflow-wrap: break-word; }
   .buyer-tabs button { flex: 1; }
   .tender-form-grid { grid-template-columns: 1fr; }
   .tender-detail-grid { grid-template-columns: 1fr; }
+  .procurement-section { padding: 13px; }
+  .score-grid { grid-template-columns: 1fr; gap: 0; }
   .footer-inner { width: calc(100% - 32px); min-height: 93px; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; padding: 15px 0; }
   .footer-inner > p { order: 3; width: 100%; font-size: 9px; }
   .footer-status { font-size: 7px; }

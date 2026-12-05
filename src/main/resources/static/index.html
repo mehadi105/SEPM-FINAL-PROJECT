@@ -45,7 +45,7 @@
   <main id="main-content" class="page-shell">
     <div class="notice" role="status">
       <span class="notice-dot" aria-hidden="true"></span>
-      <p data-app-notice><strong>Authentication preview</strong><span> Sign in or register with the connected authentication API. Tender features are still in development.</span></p>
+      <p data-app-notice><strong>Procurement workspace</strong><span> Buyer, Seller, and Admin workflows use the TenderHaat REST APIs. The server remains authoritative for access and state.</span></p>
     </div>
 
     <div class="view-status sr-only" aria-live="polite" aria-atomic="true"></div>
@@ -213,6 +213,7 @@
       <div class="tender-list" data-browse-list aria-live="polite">
         <div class="empty-state tender-empty">Choose search to load public tenders. No records are fabricated.</div>
       </div>
+      <article class="tender-detail-card" data-public-tender-detail hidden></article>
     </section>
 
     <section class="view-panel" id="buyer-view" data-view-panel="buyer" aria-labelledby="buyer-title" hidden>
@@ -225,6 +226,7 @@
         <div class="buyer-tabs" role="tablist" aria-label="Buyer tender sections">
           <button type="button" role="tab" aria-selected="true" data-buyer-tab="list">My tenders</button>
           <button type="button" role="tab" aria-selected="false" data-buyer-tab="create">Create tender</button>
+          <button type="button" role="tab" aria-selected="false" data-buyer-tab="workflow">Recommendations &amp; awards</button>
         </div>
         <button class="button button-primary button-small" type="button" data-buyer-action="new-tender">Create tender</button>
       </div>
@@ -294,50 +296,119 @@
           <div class="empty-state tender-empty">Select a tender to view details.</div>
         </article>
       </div>
+
+      <div data-buyer-panel="workflow" hidden>
+        <div class="procurement-section">
+          <div class="card-heading"><div><p class="card-kicker">BUYER DECISIONS</p><h2>Pending recommendations</h2></div></div>
+          <p class="tender-feedback" data-buyer-workflow-feedback role="status" aria-live="polite" hidden></p>
+          <div class="tender-list" data-buyer-approvals aria-live="polite">
+            <div class="empty-state tender-empty">Pending recommendations will load from the approvals API.</div>
+          </div>
+          <div class="tender-detail-card" data-buyer-approval-detail hidden></div>
+        </div>
+        <div class="procurement-section">
+          <div class="card-heading"><div><p class="card-kicker">FINALIZED CONTRACTS</p><h2>Awarded contracts</h2></div></div>
+          <div class="tender-list" data-buyer-awards aria-live="polite">
+            <div class="empty-state tender-empty">Awarded contracts will load from the awards API.</div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="view-panel" id="seller-view" data-view-panel="seller" aria-labelledby="seller-title" hidden>
       <div class="workspace-heading">
         <div><p class="eyebrow"><span class="eyebrow-line"></span> SELLER WORKSPACE</p><h1 id="seller-title">Find your next <span>opportunity.</span></h1>
-          <p class="workspace-intro">A starting point for suppliers to discover tenders and manage submissions. Public tender and bid APIs are not connected in this preview.</p></div>
-        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+          <p class="workspace-intro">Browse published opportunities, submit or manage your own bids, and review finalized award results.</p></div>
+        <span class="preview-badge" data-seller-status>AUTH REQUIRED</span>
       </div>
-      <div class="workspace-grid">
-        <article class="workspace-card workspace-card-wide">
-          <div class="card-heading"><div><p class="card-kicker">PUBLIC OPPORTUNITIES</p><h2>Browse open tenders</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
-          <div class="empty-state">
-            <span class="empty-icon" aria-hidden="true">⌕</span>
-            <p>Open tender listings will appear when the public tender API is available.</p>
-          </div>
-          <button class="button button-outline" type="button" disabled title="Tender search is not connected yet">Browse tenders <span class="sr-only">(unavailable in preview)</span></button>
-        </article>
-        <article class="workspace-card">
-          <p class="card-kicker">YOUR SUBMISSIONS</p><h2>Bid with confidence</h2>
-          <p class="card-copy">Authenticated bid submission and private bid status will be added when bid services are ready.</p>
-          <div class="privacy-note"><span aria-hidden="true">◇</span><span><strong>Confidential by design</strong><br>Bid details must remain protected by the server.</span></div>
-          <button class="button button-primary" type="button" disabled title="Bid submission is not connected yet">Manage submissions <span class="sr-only">(unavailable in preview)</span></button>
-        </article>
+      <div class="procurement-section">
+        <div class="card-heading"><div><p class="card-kicker">PUBLIC OPPORTUNITIES</p><h2>Open tenders</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-tenders">Refresh opportunities</button></div>
+        <p class="tender-feedback" data-seller-feedback role="status" aria-live="polite" hidden></p>
+        <div class="tender-list" data-seller-tender-list aria-live="polite">
+          <div class="empty-state tender-empty">Sign in as Seller to browse open tenders.</div>
+        </div>
       </div>
+      <div class="procurement-section">
+        <div class="card-heading"><div><p class="card-kicker">YOUR SUBMISSIONS</p><h2>My bids</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-bids">Refresh bids</button></div>
+        <div class="tender-list" data-seller-bid-list aria-live="polite">
+          <div class="empty-state tender-empty">Your submissions will load from the bids API.</div>
+        </div>
+      </div>
+      <div class="procurement-section">
+        <div class="card-heading"><div><p class="card-kicker">AWARD RESULTS</p><h2>Contracts awarded to your organization</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-awards">Refresh awards</button></div>
+        <div class="tender-list" data-seller-awards aria-live="polite">
+          <div class="empty-state tender-empty">Award results will load from the awards API.</div>
+        </div>
+      </div>
+      <template id="seller-bid-form-template">
+        <form class="procurement-form" data-seller-bid-form novalidate>
+          <input type="hidden" name="tenderId">
+          <input type="hidden" name="bidId">
+          <div class="form-field"><label data-bid-form-title>Tender bid</label></div>
+          <div class="form-field"><label for="seller-bid-amount">Bid amount</label>
+            <input id="seller-bid-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+          <div class="form-field"><label for="seller-bid-proposal">Technical proposal</label>
+            <textarea id="seller-bid-proposal" name="technicalProposal" minlength="10" maxlength="20000" rows="5" required></textarea></div>
+          <button class="button button-primary" type="submit">Submit sealed bid</button>
+          <button class="button button-quiet" type="button" data-seller-action="cancel-edit">Cancel</button>
+        </form>
+      </template>
     </section>
 
     <section class="view-panel" id="admin-view" data-view-panel="admin" aria-labelledby="admin-title" hidden>
       <div class="workspace-heading">
         <div><p class="eyebrow"><span class="eyebrow-line"></span> ADMIN WORKSPACE</p><h1 id="admin-title">Decisions with <span>accountability.</span></h1>
-          <p class="workspace-intro">A starting point for authorized evaluation committees to review closed bids and oversee decisions. Evaluation services are not connected in this preview.</p></div>
-        <span class="preview-badge">PREVIEW · NO LIVE DATA</span>
+          <p class="workspace-intro">Review bids only after the backend has closed the tender and the submission deadline has passed. Score, rank, and recommend awards.</p></div>
+        <span class="preview-badge" data-admin-status>AUTH REQUIRED</span>
       </div>
-      <div class="workspace-grid">
-        <article class="workspace-card workspace-card-wide">
-          <div class="card-heading"><div><p class="card-kicker">EVALUATION OVERVIEW</p><h2>Committee workspace</h2></div><span class="status-chip">API NOT CONNECTED</span></div>
-          <p class="empty-state">Evaluation queues and tender records will appear here once the evaluation APIs are implemented.</p>
-          <button class="button button-primary" type="button" disabled title="Evaluation is not connected yet">Open evaluations <span class="sr-only">(unavailable in preview)</span></button>
-        </article>
-        <article class="workspace-card">
-          <p class="card-kicker">CONTROLLED PROCESS</p><h2>Review after close</h2>
-          <ol class="step-list"><li><span>01</span> Confirm tender is closed</li><li><span>02</span> Evaluate eligible bids</li><li><span>03</span> Record a recommendation</li></ol>
-          <p class="card-note">The server must enforce roles, ownership, and tender state for every action.</p>
-        </article>
+      <div class="procurement-section">
+        <div class="card-heading"><div><p class="card-kicker">CLOSED TENDER QUEUE</p><h2>Eligible for evaluation</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-admin-queue">Refresh queue</button></div>
+        <p class="tender-feedback" data-admin-feedback role="status" aria-live="polite" hidden></p>
+        <div class="tender-list" data-admin-queue aria-live="polite">
+          <div class="empty-state tender-empty">Closed tenders will load from the public tender API.</div>
+        </div>
+        <article class="tender-detail-card" data-admin-review hidden></article>
       </div>
+      <div class="procurement-section">
+        <div class="card-heading"><div><p class="card-kicker">FINALIZED CONTRACTS</p><h2>Award records</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-admin-awards">Refresh awards</button></div>
+        <div class="tender-list" data-admin-awards aria-live="polite">
+          <div class="empty-state tender-empty">Award records will load from the awards API.</div>
+        </div>
+      </div>
+      <template id="admin-evaluation-form-template">
+        <form class="procurement-form" data-admin-evaluation-form novalidate>
+          <input type="hidden" name="bidId">
+          <input type="hidden" name="evaluationId">
+          <div class="form-field"><label data-evaluation-form-title>Score bid</label></div>
+          <div class="score-grid">
+            <div class="form-field"><label for="technical-score">Technical score (0–100)</label><input id="technical-score" name="technicalScore" type="number" min="0" max="100" step="0.01" required></div>
+            <div class="form-field"><label for="financial-score">Financial score (0–100)</label><input id="financial-score" name="financialScore" type="number" min="0" max="100" step="0.01" required></div>
+            <div class="form-field"><label for="qualified">Qualification</label><select id="qualified" name="qualified" required><option value="true">Qualified</option><option value="false">Disqualified</option></select></div>
+          </div>
+          <div class="form-field"><label for="evaluation-remarks">Remarks (optional)</label><textarea id="evaluation-remarks" name="remarks" maxlength="2000" rows="3"></textarea></div>
+          <button class="button button-primary" type="submit">Save evaluation</button>
+        </form>
+      </template>
+      <template id="admin-recommend-form-template">
+        <form class="procurement-form" data-admin-recommend-form novalidate>
+          <h3>Recommend an award</h3>
+          <div class="score-grid">
+            <div class="form-field"><label for="scoring-algorithm">Scoring method</label>
+              <select id="scoring-algorithm" name="algorithm" required><option value="WEIGHTED_SCORE">Weighted score</option><option value="LOWEST_PRICE">Lowest price</option><option value="QCBS">QCBS</option></select></div>
+            <div class="form-field"><label for="technical-weight">Technical weight (%)</label><input id="technical-weight" name="technicalWeight" type="number" min="0" max="100" step="0.01" value="70"></div>
+            <div class="form-field"><label for="financial-weight">Financial weight (%)</label><input id="financial-weight" name="financialWeight" type="number" min="0" max="100" step="0.01" value="30"></div>
+            <div class="form-field"><label for="minimum-technical-score">Minimum technical score</label><input id="minimum-technical-score" name="minimumTechnicalScore" type="number" min="0" max="100" step="0.01" value="0"></div>
+          </div>
+          <div class="form-field"><label for="recommendation-bid">Recommended qualified bid</label><select id="recommendation-bid" name="recommendedBidId" required></select></div>
+          <div class="form-field"><label for="recommendation-comments">Comments</label><textarea id="recommendation-comments" name="comments" maxlength="2000" rows="3"></textarea></div>
+          <button class="button button-primary" type="submit">Submit recommendation</button>
+        </form>
+      </template>
     </section>
   </main>
 
@@ -345,7 +416,7 @@
     <div class="footer-inner">
       <a class="footer-brand" href="#overview">Tender<span>Haat</span></a>
       <p>Transparent procurement. Thoughtfully delivered.</p>
-      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> FRONTEND PREVIEW · SERVICES OFFLINE</span>
+      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> API-POWERED · SERVER-AUTHORIZED</span>
     </div>
   </footer>
 </body>
