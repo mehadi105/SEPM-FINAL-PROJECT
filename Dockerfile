@@ -20,6 +20,6 @@ USER tenderhaat
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-  CMD wget -q -O /dev/null http://127.0.0.1:${SERVER_PORT:-8080}/actuator/health || exit 1
+  CMD sh -c 'PORT_NUM="${SERVER_PORT:-${PORT:-8080}}"; wget -q -O /dev/null "http://127.0.0.1:${PORT_NUM}/actuator/health" || exit 1'
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
