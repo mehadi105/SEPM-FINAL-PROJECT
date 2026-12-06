@@ -1,0 +1,5 @@
+# Replace tenderhaat.example.com with your real domain pointed at your VPS IP.
+tenderhaat.example.com {
+    encode gzip
+    reverse_proxy 127.0.0.1:8080
+}
