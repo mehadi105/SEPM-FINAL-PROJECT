@@ -13,7 +13,7 @@
    - Built from `./Dockerfile` (multi-stage Eclipse Temurin JDK 21 -> JRE 21 Alpine, non-root `tenderhaat` user).
    - Listens on `${SERVER_PORT:${PORT:8080}}` to honor Render's injected `PORT`.
    - `healthCheckPath: /actuator/health` (Spring Boot Actuator readiness/liveness probes enabled).
-   - `autoDeploy: false` so production deployments are gated on passing CI and the protected GitHub Actions `production` environment.
+   - `autoDeploy: false` so Render waits for the GitHub Actions deploy hook after tests and Docker build pass on `main`.
 
 ### Manual Secrets Required in Render Dashboard (`sync: false`)
 
@@ -31,13 +31,15 @@ Never commit secrets to Git. Set these in the Render service environment before 
 
 1. `test` (**Java 21 tests and package**): provisions `postgres:16-alpine` (`tenderhaat_test`) and executes `mvn -B -ntp clean verify` (Surefire unit tests + Failsafe Flyway/PostgreSQL integration tests).
 2. `docker` (**Docker image build**, `needs: test`): validates `docker compose --env-file .env.example config` and builds the multi-stage `Dockerfile`.
-3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): manually triggered **only** via `workflow_dispatch` on `main` (not automatic on every `push` to `main`) inside the protected GitHub Environment `production`.
+3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): automatically runs after a successful `push` to `main` (and can also be started by `workflow_dispatch` from `main`) inside the GitHub Environment `production`.
 
 ### Repository / Environment Setup Checklist
 
 In GitHub **Settings -> Environments -> New environment (`production`)**:
-1. Enable **Required reviewers** (at least 1 maintainer approval before deploying) and **Deployment branches** restricted to `main`.
+1. Restrict **Deployment branches** to `main`. Leave environment **Required reviewers** disabled for unattended automatic deployment. Require at least one teammate approval in the `main` branch protection rules instead; that review happens before the PR merge and resulting `push` event.
 2. Add Environment Secret:
    - `RENDER_DEPLOY_HOOK_URL`: Render Web Service Deploy Hook URL (copied from Render Dashboard -> Settings -> Deploy Hook).
 3. Add optional Environment Variable:
-   - `RENDER_SERVICE_URL`: Public `https://<service>.onrender.com` URL so CI automatically polls `/actuator/health` after triggering the deploy hook.
+   - `RENDER_SERVICE_URL`: Public `https://<service>.onrender.com` URL so CI polls `/actuator/health` after triggering the deploy hook. Set this before claiming a verified live Render deployment.
+
+Create the Blueprint from `render.yaml` in Render, set the bootstrap credentials, and generate the web service deploy hook under **Settings -> Deploy Hook**. Add the hook URL only as a GitHub Environment secret. Merge the reviewed release PR into `main`; the resulting workflow must pass `test`, `docker`, and `deploy`. Open `${RENDER_SERVICE_URL}/actuator/health` and record the live Render URL for submission. A healthy VPS URL does not establish that the Render service is deployed.
