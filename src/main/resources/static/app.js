@@ -31,7 +31,14 @@
   let currentUser = null;
   let requestInProgress = false;
   let sellerBids = [];
+  let sellerOpenTendersCount = null;
+  let sellerAwardsCount = null;
+  let adminQueueCount = null;
+  let adminQueueBudget = 0;
+  let adminAwardsCount = null;
   let adminTender = null;
+  let publicTenders = [];
+  let publicSearchSequence = 0;
 
   class ApiError extends Error {
     constructor(statusCode, message) {
@@ -43,6 +50,8 @@
 
   function setNotice(message, tone) {
     if (!notice) return;
+    const bar = notice.closest("[data-notice-bar]");
+    if (bar) bar.dataset.tone = tone || "info";
     const strong = notice.querySelector("strong");
     const detail = notice.querySelector("span");
     if (strong) strong.textContent = tone === "error" ? "Service notice" : "TenderHaat";
@@ -68,20 +77,20 @@
       401: path === "/api/auth/me"
         ? "Your session could not be verified. Please sign in again."
         : path === "/api/auth/logout"
-          ? "The session token was not accepted. You have been signed out locally."
+          ? "Your session was not recognized. You have been signed out of this page."
           : authRequest
             ? "The email or password was not accepted."
             : "Your session is missing, expired, or not authorized for this request. Sign in again if needed.",
       403: tenderRequest
-        ? "Access denied. The tender must belong to your Buyer organization, and the server must authorize the action."
-        : "The server denied access to this resource or action for the current account.",
+        ? "Your account cannot manage this tender. Check that it belongs to your organization."
+        : "Your account does not have access to this information or action.",
       409: tenderRequest
         ? "The tender state changed or the operation is not allowed in its current status."
         : authRequest
           ? "An account or organization name with this email/name already exists."
           : "The resource state changed or the operation is not allowed in its current status.",
       503: path === "/api/auth/logout"
-        ? "The server could not confirm token revocation. The token was removed from this page but may remain valid until it expires."
+        ? "You have been signed out of this page. We could not confirm that your session ended across the service."
         : "The service is temporarily unavailable. Please try again later."
     };
     const fallback = defaults[statusCode] || "The request could not be completed. Please try again.";
@@ -120,7 +129,7 @@
         try {
           payload = await response.json();
         } catch {
-          throw new ApiError(response.status, "The server returned an unreadable response.");
+          throw new ApiError(response.status, "We could not read the response. Please try again.");
         }
       }
     }
@@ -137,13 +146,25 @@
     sessionToken = null;
     currentUser = null;
     sellerBids = [];
+    sellerOpenTendersCount = null;
+    sellerAwardsCount = null;
+    adminQueueCount = null;
+    adminQueueBudget = 0;
+    adminAwardsCount = null;
     adminTender = null;
-    setCollection(document.querySelector("[data-seller-bid-list]"), "Sign in as Seller to view your submissions.");
-    setCollection(document.querySelector("[data-seller-awards]"), "Sign in as Seller to view award results.");
-    setCollection(document.querySelector("[data-buyer-approvals]"), "Sign in as Buyer to view recommendations.");
-    setCollection(document.querySelector("[data-buyer-awards]"), "Sign in as Buyer to view awarded contracts.");
-    setCollection(document.querySelector("[data-admin-queue]"), "Sign in as Admin to review closed tenders.");
-    setCollection(document.querySelector("[data-admin-awards]"), "Sign in as Admin to view award records.");
+    ["buyer", "seller", "admin"].forEach((scope) => {
+      const strip = document.querySelector(`[data-${scope}-metrics]`);
+      if (strip) {
+        strip.replaceChildren();
+        strip.hidden = true;
+      }
+    });
+    setCollection(document.querySelector("[data-seller-bid-list]"), "Sign in as a supplier to view your submissions.");
+    setCollection(document.querySelector("[data-seller-awards]"), "Sign in as a supplier to view award results.");
+    setCollection(document.querySelector("[data-buyer-approvals]"), "Sign in as a buyer to view recommendations.");
+    setCollection(document.querySelector("[data-buyer-awards]"), "Sign in as a buyer to view awarded contracts.");
+    setCollection(document.querySelector("[data-admin-queue]"), "Sign in as an evaluator to review closed tenders.");
+    setCollection(document.querySelector("[data-admin-awards]"), "Sign in as an evaluator to view award records.");
     const adminReview = document.querySelector("[data-admin-review]");
     if (adminReview) {
       adminReview.replaceChildren();
@@ -163,7 +184,10 @@
     });
     const accountSummary = document.querySelector("[data-account-summary]");
     const logoutButton = document.querySelector('[data-action="logout"]');
-    if (accountSummary) accountSummary.hidden = true;
+    if (accountSummary) {
+      accountSummary.replaceChildren();
+      accountSummary.hidden = true;
+    }
     if (logoutButton) logoutButton.hidden = true;
   }
 
@@ -179,7 +203,13 @@
     const accountSummary = document.querySelector("[data-account-summary]");
     const logoutButton = document.querySelector('[data-action="logout"]');
     if (accountSummary) {
-      accountSummary.textContent = `${user.email} · ${user.role}`;
+      const rolePill = document.createElement("span");
+      rolePill.className = "account-role-pill";
+      rolePill.dataset.role = user.role;
+      rolePill.textContent = ({ BUYER: "Buyer", SELLER: "Supplier", ADMIN: "Evaluator" })[user.role] || user.role;
+      const emailSpan = document.createElement("span");
+      emailSpan.textContent = user.email;
+      accountSummary.replaceChildren(rolePill, emailSpan);
       accountSummary.hidden = false;
     }
     if (logoutButton) logoutButton.hidden = false;
@@ -187,10 +217,16 @@
 
   function showView(viewName, moveFocus) {
     const roleRequired = roleViews[viewName];
+    if (roleRequired && !currentUser) {
+      showAuth("login", moveFocus);
+      const workspace = { BUYER: "buyer", SELLER: "supplier", ADMIN: "evaluation" }[roleRequired];
+      setFeedback(`Sign in to open your ${workspace} workspace. You can browse public tenders without an account.`, "info");
+      return;
+    }
     if (currentUser && roleRequired && currentUser.role !== roleRequired) {
       const userView = currentUser.role.toLowerCase();
       if (status) {
-        status.textContent = `Only the ${currentUser.role} workspace is shown for this session. The server remains responsible for authorization.`;
+        status.textContent = `Your account has access to its own workspace.`;
       }
       showView(userView, moveFocus);
       return;
@@ -203,6 +239,9 @@
       panel.hidden = panel !== activePanel;
     });
 
+    if (viewName === "overview") {
+      loadOverviewSnapshot();
+    }
     if (viewName === "browse") {
       const browseList = document.querySelector("[data-browse-list]");
       const publicDetail = document.querySelector("[data-public-tender-detail]");
@@ -238,8 +277,8 @@
 
     if (status) {
       status.textContent = viewName === "auth"
-        ? "Account access selected. Authentication depends on the TenderHaat API."
-        : `${panelNames[viewName]} selected. Workspace controls do not replace server-side authorization.`;
+        ? "Account access selected."
+        : `${panelNames[viewName]} selected.`;
     }
 
     if (moveFocus) {
@@ -255,8 +294,14 @@
     authForms.forEach((form) => {
       form.hidden = form.dataset.authForm !== mode;
     });
+    document.querySelectorAll("[data-auth-tab]").forEach((tab) => {
+      const selected = tab.dataset.authTab === mode;
+      tab.classList.toggle("is-active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
     if (authHeading) authHeading.textContent = mode === "register" ? "Create your account" : "Sign in";
-    if (authKicker) authKicker.textContent = mode === "register" ? "BUYER OR SELLER ACCOUNT" : "YOUR ACCOUNT";
+    if (authKicker) authKicker.textContent = mode === "register" ? "BUYER OR SUPPLIER ACCOUNT" : "YOUR ACCOUNT";
     setFeedback("", "info");
     showView("auth", false);
 
@@ -285,7 +330,7 @@
         fullName.value.trim().length < 2 ? "Full name must be at least 2 characters." : ""
       );
       if (!registerableRoles.has(roleInput.value)) {
-        roleInput.setCustomValidity("Choose Buyer or Seller.");
+        roleInput.setCustomValidity("Choose Buyer or Supplier.");
       } else {
         roleInput.setCustomValidity("");
       }
@@ -326,7 +371,7 @@
     const formData = new FormData(registerForm);
     const role = String(formData.get("role"));
     if (!registerableRoles.has(role)) {
-      setFeedback("Choose Buyer or Seller. Administrator accounts cannot be created through public registration.", "error");
+      setFeedback("Choose Buyer or Supplier. Administrator accounts cannot be created through public registration.", "error");
       return;
     }
 
@@ -384,7 +429,7 @@
         || tokenResponse.tokenType !== "Bearer" || typeof tokenResponse.expiresInMinutes !== "number"
         || !tokenResponse.user || typeof tokenResponse.user.email !== "string"
         || typeof tokenResponse.user.role !== "string") {
-        throw new ApiError(200, "The login response did not match the authentication API contract.");
+        throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       }
 
       const principal = await request("/api/auth/me", { token: tokenResponse.token });
@@ -402,7 +447,7 @@
       loginForm.reset();
       const workspace = principal.role.toLowerCase();
       showView(workspace, false);
-      setNotice(`Signed in as ${principal.role}. Role navigation is a UI convenience; the server enforces access.`, "success");
+      setNotice(`You are signed in. Your workspace is ready.`, "success");
     } catch (error) {
       loginPassword.value = "";
       setFeedback(formatApiError(error), "error");
@@ -421,7 +466,7 @@
       await request("/api/auth/logout", { method: "POST", token });
       clearSession();
       showView("overview", false);
-      setNotice("Signed out. The server confirmed token revocation.", "success");
+      setNotice("You are signed out.", "success");
     } catch (error) {
       clearSession();
       showView("overview", false);
@@ -481,6 +526,103 @@
       && Date.now() >= deadline;
   }
 
+  function renderMetrics(selector, items) {
+    const container = document.querySelector(selector);
+    if (!container) return;
+    if (!Array.isArray(items) || items.length === 0) {
+      container.replaceChildren();
+      container.hidden = true;
+      return;
+    }
+    container.innerHTML = items.map((item) => `
+      <div class="metric-card">
+        <span class="metric-label">${escapeHtml(item.label)}</span>
+        <strong class="metric-value">${escapeHtml(item.value)}</strong>
+        ${item.sub ? `<span class="metric-sub">${escapeHtml(item.sub)}</span>` : ""}
+      </div>`).join("");
+    container.hidden = false;
+  }
+
+  function deadlineBadgeHtml(tender) {
+    if (!tender?.submissionDeadline) return "";
+    const deadlineMs = new Date(tender.submissionDeadline).getTime();
+    if (!Number.isFinite(deadlineMs)) return "";
+    const diffMs = deadlineMs - Date.now();
+    if (tender.status === "PUBLISHED" && tender.biddingOpen && diffMs > 0) {
+      const totalMinutes = Math.floor(diffMs / 60000);
+      const days = Math.floor(totalMinutes / 1440);
+      const hours = Math.floor((totalMinutes % 1440) / 60);
+      const mins = totalMinutes % 60;
+      const remaining = days > 0 ? `${days}d ${hours}h left` : hours > 0 ? `${hours}h ${mins}m left` : `${Math.max(1, mins)}m left`;
+      return `<div class="tender-deadline-pill is-open">Open for bidding · ${escapeHtml(remaining)}</div>`;
+    }
+    if (tender.status === "PUBLISHED" && diffMs <= 0) {
+      return '<div class="tender-deadline-pill is-closed">Deadline elapsed · Pending close</div>';
+    }
+    return "";
+  }
+
+  function tenderStepperHtml(status) {
+    const normalized = String(status || "").toUpperCase();
+    if (normalized === "CANCELLED") {
+      return `<div class="stage-stepper" aria-label="Tender lifecycle status">
+        <span class="stage-node is-done">Draft</span><span class="stage-line"></span>
+        <span class="stage-node is-cancelled">Cancelled</span>
+      </div>`;
+    }
+    const stages = ["DRAFT", "PUBLISHED", "CLOSED", "AWARDED"];
+    const labels = { DRAFT: "Draft", PUBLISHED: "Published", CLOSED: "Closed & Evaluation", AWARDED: "Awarded" };
+    const idx = stages.indexOf(normalized);
+    return `<div class="stage-stepper" aria-label="Tender lifecycle status">${stages.map((stage, i) => {
+      const cls = idx === -1 ? "" : i < idx ? "is-done" : i === idx ? (stage === "AWARDED" ? "is-done" : "is-current") : "";
+      const lineCls = idx !== -1 && i < idx ? "is-done" : "";
+      return `${i > 0 ? `<span class="stage-line ${lineCls}"></span>` : ""}<span class="stage-node ${cls}">${escapeHtml(labels[stage])}</span>`;
+    }).join("")}</div>`;
+  }
+
+  async function loadOverviewSnapshot() {
+    const totalEl = document.querySelector("[data-overview-total]");
+    const openEl = document.querySelector("[data-overview-open]");
+    const closedEl = document.querySelector("[data-overview-closed]");
+    const featuredEl = document.querySelector("[data-overview-featured]");
+    const badgeEl = document.querySelector("[data-overview-live-badge]");
+    if (!totalEl || !featuredEl) return;
+
+    try {
+      const tenders = await request("/api/tenders");
+      if (!Array.isArray(tenders)) return;
+      const openCount = tenders.filter((t) => t.status === "PUBLISHED" && t.biddingOpen).length;
+      const closedCount = tenders.filter((t) => ["CLOSED", "AWARDED"].includes(t.status)).length;
+      totalEl.textContent = String(tenders.length);
+      if (openEl) openEl.textContent = String(openCount);
+      if (closedEl) closedEl.textContent = String(closedCount);
+      if (badgeEl) badgeEl.textContent = "LIVE DIRECTORY";
+
+      const latest = tenders[0];
+      if (!latest) {
+        featuredEl.innerHTML = `
+          <div class="preview-featured-head">
+            <span class="tender-code">DIRECTORY</span>
+            <span class="status-badge status-draft">EMPTY</span>
+          </div>
+          <p class="preview-featured-title">No public tenders published yet</p>
+          <p class="preview-featured-meta">Sign in as a Buyer to publish the first opportunity.</p>`;
+      } else {
+        const status = String(latest.status || "UNKNOWN").toUpperCase();
+        featuredEl.innerHTML = `
+          <div class="preview-featured-head">
+            <span class="tender-code">${escapeHtml(latest.tenderCode || `TENDER #${latest.id}`)}</span>
+            <span class="status-badge status-${escapeHtml(status.toLowerCase())}">${escapeHtml(status)}</span>
+          </div>
+          <p class="preview-featured-title">${escapeHtml(latest.title)}</p>
+          <p class="preview-featured-meta">${escapeHtml(latest.buyerOrgName || "Buyer organization")} · Est. ${escapeHtml(formatBudget(latest.estimatedBudget))}</p>`;
+      }
+    } catch {
+      if (badgeEl) badgeEl.textContent = "UNAVAILABLE";
+      featuredEl.innerHTML = '<p class="preview-featured-title">The directory is temporarily unavailable</p><p class="preview-featured-meta">Open Find tenders to try again.</p>';
+    }
+  }
+
   function awardCard(award) {
     return `
       <article class="tender-card">
@@ -498,7 +640,7 @@
     const container = document.querySelector("[data-seller-tender-list]");
     if (!container) return;
     if (!currentUser || currentUser.role !== "SELLER" || !sessionToken) {
-      setCollection(container, "Sign in as Seller to browse open tenders.");
+      setCollection(container, "Sign in as a supplier to browse open tenders.");
       return;
     }
 
@@ -527,6 +669,8 @@
       }
       const statusBadge = document.querySelector("[data-seller-status]");
       if (statusBadge) statusBadge.textContent = `${tenders.length} OPEN TENDER${tenders.length === 1 ? "" : "S"}`;
+      sellerOpenTendersCount = tenders.length;
+      updateSellerMetrics();
     } catch (error) {
       setCollection(container, "Open tenders could not be loaded.");
       setTenderFeedback("seller", formatApiError(error), "error");
@@ -539,7 +683,7 @@
     const container = document.querySelector("[data-seller-bid-list]");
     if (!container) return;
     if (!currentUser || currentUser.role !== "SELLER" || !sessionToken) {
-      setCollection(container, "Sign in as Seller to view your submissions.");
+      setCollection(container, "Sign in as a supplier to view your submissions.");
       return;
     }
 
@@ -548,6 +692,7 @@
       const bids = await request("/api/bids/mine", { token: sessionToken });
       if (!Array.isArray(bids)) throw new ApiError(200, "The bid response was not a list.");
       sellerBids = bids;
+      updateSellerMetrics();
       if (!bids.length) {
         setCollection(container, "You have not submitted any bids.");
         return;
@@ -582,13 +727,15 @@
     const container = document.querySelector("[data-seller-awards]");
     if (!container) return;
     if (!currentUser || currentUser.role !== "SELLER" || !sessionToken) {
-      setCollection(container, "Sign in as Seller to view award results.");
+      setCollection(container, "Sign in as a supplier to view award results.");
       return;
     }
     container.innerHTML = '<div class="loading-state">Loading award results…</div>';
     try {
       const awards = await request("/api/awards/mine", { token: sessionToken });
       if (!Array.isArray(awards)) throw new ApiError(200, "The awards response was not a list.");
+      sellerAwardsCount = awards.length;
+      updateSellerMetrics();
       container.innerHTML = awards.length
         ? awards.map(awardCard).join("")
         : '<div class="empty-state tender-empty">No awards have been finalized for your organization.</div>';
@@ -596,6 +743,17 @@
       setCollection(container, "Award results could not be loaded.");
       setTenderFeedback("seller", formatApiError(error), "error");
     }
+  }
+
+  function updateSellerMetrics() {
+    if (!currentUser || currentUser.role !== "SELLER") return;
+    const activeBids = sellerBids.filter((b) => b.status === "SUBMITTED").length;
+    renderMetrics("[data-seller-metrics]", [
+      { label: "Open tenders", value: sellerOpenTendersCount ?? "—", sub: "Currently accepting bids" },
+      { label: "Active bids", value: activeBids, sub: "Editable before deadline" },
+      { label: "Total submissions", value: sellerBids.length, sub: "All bid statuses" },
+      { label: "Awarded contracts", value: sellerAwardsCount ?? "—", sub: "Won by your organization" }
+    ]);
   }
 
   async function loadBuyerWorkflow() {
@@ -652,7 +810,7 @@
         request(`/api/approvals/tender/${encodeURIComponent(tenderId)}`, { token: sessionToken })
       ]);
       if (!hasAuthorizedBidOpening(tender)) {
-        panel.innerHTML = '<p class="empty-state">Bid records remain unavailable until the server confirms the tender is closed and its deadline has passed.</p>';
+        panel.innerHTML = '<p class="empty-state">Bids become available after the tender is closed and its deadline has passed.</p>';
         return;
       }
       const [bids, ranking] = await Promise.all([
@@ -660,13 +818,13 @@
         request(`/api/evaluations/tender/${encodeURIComponent(tenderId)}/ranking`, { token: sessionToken })
       ]);
       if (!Array.isArray(bids) || !Array.isArray(ranking.rankings)) {
-        throw new ApiError(200, "The post-close bid or ranking response did not match the API contract.");
+        throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       }
       const recommendation = approval.activeRecommendation;
       panel.innerHTML = `
         <div class="card-heading"><div><p class="card-kicker">TENDER ${escapeHtml(tender.tenderCode || tender.id)}</p><h2>${escapeHtml(tender.title)}</h2></div>
           <button class="button button-quiet button-small" type="button" data-buyer-action="close-approval">Close review</button></div>
-        <p class="card-copy">Bids are shown only after the backend reports a closed tender and the deadline has passed.</p>
+        <p class="card-copy">Review the bids below, then approve the recommendation or return it for another evaluation.</p>
         <div class="review-summary">${recommendation ? `
           <p><strong>Recommended:</strong> ${escapeHtml(recommendation.supplierOrgName)} · ${escapeHtml(formatBudget(recommendation.bidAmount))}</p>
           <p><strong>Scoring method:</strong> ${escapeHtml(recommendation.algorithm || "Not available")}</p>
@@ -687,8 +845,10 @@
             <textarea id="buyer-decision-comments" name="comments" maxlength="2000" rows="3"></textarea></div>
           <div class="form-field"><label for="buyer-reject-decision">If returning/rejecting</label>
             <select id="buyer-reject-decision" name="decision"><option value="RETURNED">Return for re-evaluation</option><option value="REJECTED">Reject recommendation</option></select></div>
-          <button class="button button-primary" type="submit" data-decision="approve">Approve and award</button>
-          <button class="button button-danger" type="submit" data-decision="reject">Return / reject</button>
+          <div class="tender-actions">
+            <button class="button button-primary" type="submit" data-decision="approve">Approve and award</button>
+            <button class="button button-danger" type="submit" data-decision="reject">Return / reject</button>
+          </div>
         </form>` : ""}
         <p class="tender-feedback" data-approval-result role="status" aria-live="polite" hidden></p>`;
     } catch (error) {
@@ -701,7 +861,7 @@
     const container = document.querySelector("[data-admin-queue]");
     if (!container) return;
     if (!currentUser || currentUser.role !== "ADMIN" || !sessionToken) {
-      setCollection(container, "Sign in as Admin to review closed tenders.");
+      setCollection(container, "Sign in as an evaluator to review closed tenders.");
       return;
     }
     container.innerHTML = '<div class="loading-state">Loading closed tenders…</div>';
@@ -724,6 +884,9 @@
         </article>`).join("") : '<div class="empty-state tender-empty">No closed tenders are eligible for evaluation.</div>';
       const statusBadge = document.querySelector("[data-admin-status]");
       if (statusBadge) statusBadge.textContent = `${eligible.length} CLOSED TENDER${eligible.length === 1 ? "" : "S"}`;
+      adminQueueCount = eligible.length;
+      adminQueueBudget = eligible.reduce((sum, t) => sum + (Number(t.estimatedBudget) || 0), 0);
+      updateAdminMetrics();
     } catch (error) {
       setCollection(container, "Closed tenders could not be loaded.");
       setTenderFeedback("admin", formatApiError(error), "error");
@@ -736,13 +899,15 @@
     const container = document.querySelector("[data-admin-awards]");
     if (!container) return;
     if (!currentUser || currentUser.role !== "ADMIN" || !sessionToken) {
-      setCollection(container, "Sign in as Admin to view award records.");
+      setCollection(container, "Sign in as an evaluator to view award records.");
       return;
     }
     container.innerHTML = '<div class="loading-state">Loading award records…</div>';
     try {
       const awards = await request("/api/awards/mine", { token: sessionToken });
       if (!Array.isArray(awards)) throw new ApiError(200, "The awards response was not a list.");
+      adminAwardsCount = awards.length;
+      updateAdminMetrics();
       container.innerHTML = awards.length
         ? awards.map(awardCard).join("")
         : '<div class="empty-state tender-empty">No contracts have been awarded.</div>';
@@ -750,6 +915,15 @@
       setCollection(container, "Award records could not be loaded.");
       setTenderFeedback("admin", formatApiError(error), "error");
     }
+  }
+
+  function updateAdminMetrics() {
+    if (!currentUser || currentUser.role !== "ADMIN") return;
+    renderMetrics("[data-admin-metrics]", [
+      { label: "Evaluation queue", value: adminQueueCount ?? "—", sub: "Closed & deadline elapsed" },
+      { label: "Queue est. value", value: adminQueueCount === null ? "—" : formatBudget(adminQueueBudget), sub: "Combined estimated budgets" },
+      { label: "Awarded contracts", value: adminAwardsCount ?? "—", sub: "Finalized awards" }
+    ]);
   }
 
   async function openAdminReview(tenderId) {
@@ -770,7 +944,7 @@
         request(`/api/evaluations/tender/${encodeURIComponent(tenderId)}/ranking?algorithm=WEIGHTED_SCORE&technicalWeight=70&financialWeight=30&minimumTechnicalScore=0`, { token: sessionToken })
       ]);
       if (!Array.isArray(bids) || !Array.isArray(evaluations) || !Array.isArray(ranking.rankings)) {
-        throw new ApiError(200, "The opened bid, evaluation, or ranking response did not match the API contract.");
+        throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       }
       renderAdminReview(panel, tender, bids, evaluations, ranking);
       return true;
@@ -794,10 +968,10 @@
       ?? Number(ranking.financialWeight ?? 0.3) * 100;
     const options = eligible.map((item) => `<option value="${escapeHtml(item.bidId)}" ${String(item.bidId) === String(selectedBidId) ? "selected" : ""}>
       #${escapeHtml(item.rank)} · ${escapeHtml(item.supplierOrgName)} · ${escapeHtml(formatBudget(item.bidAmount))}</option>`).join("");
-    const scores = rankedBids.map((item) => `<tr><td>${escapeHtml(item.rank)}</td><td>${escapeHtml(item.supplierOrgName)}</td>
+    const scores = rankedBids.map((item) => `<tr class="${item.rank === 1 && item.eligibleForAward ? "is-top-rank" : ""}"><td><strong>#${escapeHtml(item.rank)}</strong></td><td>${escapeHtml(item.supplierOrgName)}</td>
       <td>${escapeHtml(formatBudget(item.bidAmount))}</td><td>${escapeHtml(item.technicalScore ?? "—")}</td>
-      <td>${escapeHtml(item.financialScore ?? "—")}</td><td>${escapeHtml(item.totalScore ?? "—")}</td>
-      <td>${item.eligibleForAward ? "Eligible" : "Not eligible"}</td></tr>`).join("");
+      <td>${escapeHtml(item.financialScore ?? "—")}</td><td><strong>${escapeHtml(item.totalScore ?? "—")}</strong></td>
+      <td><span class="status-badge ${item.eligibleForAward ? "status-qualified" : "status-disqualified"}">${item.eligibleForAward ? "Eligible" : "Not eligible"}</span></td></tr>`).join("");
     const bidMarkup = bids.map((bid) => {
       const evaluation = evaluations.find((item) => item.bidId === bid.id);
       const technicalId = `technical-score-${bid.id}`;
@@ -826,9 +1000,10 @@
       </article>`;
     }).join("");
     panel.innerHTML = `
-      <div class="card-heading"><div><p class="card-kicker">${escapeHtml(tender.tenderCode || `TENDER #${tender.id}`)} · CLOSED</p><h2>${escapeHtml(tender.title)}</h2></div>
+      <div class="card-heading"><div><p class="card-kicker">${escapeHtml(tender.tenderCode || `TENDER #${escapeHtml(tender.id)}`)} · CLOSED</p><h2>${escapeHtml(tender.title)}</h2></div>
         <button class="button button-quiet button-small" type="button" data-admin-action="close-review">Close review</button></div>
-      <p class="card-copy">The server has confirmed the tender is closed and the deadline has passed. Only post-close bid data is shown.</p>
+      ${tenderStepperHtml(tender.status)}
+      <p class="card-copy">Review each bid, save your scores, then compare the ranking and recommend an award.</p>
       <h3>Bid comparison</h3>
       <div class="table-wrap"><table class="data-table"><thead><tr><th>Rank</th><th>Supplier</th><th>Amount</th><th>Technical</th><th>Financial</th><th>Total</th><th>Award eligibility</th></tr></thead>
       <tbody>${scores || '<tr><td colspan="7">No active bids were returned.</td></tr>'}</tbody></table></div>
@@ -862,6 +1037,18 @@
     if (panelName === "workflow") loadBuyerWorkflow();
   }
 
+  function tenderLifecycleActions(tender) {
+    return `
+          ${tender.status === "DRAFT" ? `
+            <button class="button button-outline button-small" type="button" data-tender-action="edit" data-tender-id="${escapeHtml(tender.id)}">Edit draft</button>
+            <button class="button button-primary button-small" type="button" data-tender-action="publish" data-tender-id="${escapeHtml(tender.id)}">Publish</button>
+            <button class="button button-danger button-small" type="button" data-tender-action="delete" data-tender-id="${escapeHtml(tender.id)}">Delete</button>` : ""}
+          ${tender.status === "PUBLISHED" || tender.status === "CLOSED" ? `
+            <button class="button button-outline button-small" type="button" data-tender-action="cancel" data-tender-id="${escapeHtml(tender.id)}">Cancel</button>` : ""}
+          ${tender.status === "PUBLISHED" ? `
+            <button class="button button-primary button-small" type="button" data-tender-action="close" data-tender-id="${escapeHtml(tender.id)}">Close</button>` : ""}`;
+  }
+
   function renderTenderCards(container, tenders, ownTenders) {
     if (!container) return;
     if (!Array.isArray(tenders) || tenders.length === 0) {
@@ -872,17 +1059,8 @@
       const status = escapeHtml(tender.status || "UNKNOWN");
       const description = escapeHtml(tender.description || "");
       const actions = ownTenders
-        ? `
-          <button class="button button-outline button-small" type="button" data-tender-action="detail" data-tender-id="${tender.id}">Details</button>
-          ${tender.status === "DRAFT" ? `
-            <button class="button button-outline button-small" type="button" data-tender-action="edit" data-tender-id="${tender.id}">Edit draft</button>
-            <button class="button button-primary button-small" type="button" data-tender-action="publish" data-tender-id="${tender.id}">Publish</button>
-            <button class="button button-danger button-small" type="button" data-tender-action="delete" data-tender-id="${tender.id}">Delete</button>` : ""}
-          ${tender.status === "PUBLISHED" || tender.status === "CLOSED" ? `
-            <button class="button button-outline button-small" type="button" data-tender-action="cancel" data-tender-id="${tender.id}">Cancel</button>` : ""}
-          ${tender.status === "PUBLISHED" ? `
-            <button class="button button-primary button-small" type="button" data-tender-action="close" data-tender-id="${tender.id}">Close</button>` : ""}`
-        : `<button class="button button-outline button-small" type="button" data-tender-action="public-detail" data-tender-id="${tender.id}">View details</button>`;
+        ? `<button class="button button-primary button-small" type="button" data-tender-action="detail" data-tender-id="${escapeHtml(tender.id)}">Manage tender →</button>`
+        : `<button class="button button-primary button-small" type="button" data-tender-action="public-detail" data-tender-id="${escapeHtml(tender.id)}">View opportunity →</button>`;
       return `
         <article class="tender-card">
           <div class="tender-card-heading">
@@ -898,9 +1076,29 @@
             <div><dt>Deadline</dt><dd>${escapeHtml(formatInstant(tender.submissionDeadline))}</dd></div>
             <div><dt>Budget</dt><dd>${escapeHtml(formatBudget(tender.estimatedBudget))}</dd></div>
           </dl>
+          ${deadlineBadgeHtml(tender)}
           <div class="tender-actions">${actions}</div>
         </article>`;
     }).join("");
+  }
+
+  function renderPublicResults() {
+    const order = document.querySelector("#browse-sort")?.value || "deadline";
+    const list = document.querySelector("[data-browse-list]");
+    if (list) list.hidden = false;
+    const detail = document.querySelector("[data-public-tender-detail]");
+    if (detail) detail.hidden = true;
+    const sorted = [...publicTenders].sort((a, b) => {
+      if (order === "budget-asc") return Number(a.estimatedBudget || 0) - Number(b.estimatedBudget || 0);
+      if (order === "budget-desc") return Number(b.estimatedBudget || 0) - Number(a.estimatedBudget || 0);
+      const aOpen = a.status === "PUBLISHED" && a.biddingOpen === true;
+      const bOpen = b.status === "PUBLISHED" && b.biddingOpen === true;
+      if (aOpen !== bOpen) return aOpen ? -1 : 1;
+      const aDeadline = Date.parse(a.submissionDeadline) || Infinity;
+      const bDeadline = Date.parse(b.submissionDeadline) || Infinity;
+      return aDeadline - bDeadline;
+    });
+    renderTenderCards(document.querySelector("[data-browse-list]"), sorted, false);
   }
 
   async function loadPublicTenders() {
@@ -908,7 +1106,10 @@
     const statusBadge = document.querySelector("[data-browse-status]");
     const feedback = document.querySelector("[data-browse-feedback]");
     if (!container) return;
-
+    const searchSequence = ++publicSearchSequence;
+    container.hidden = false;
+    const detail = document.querySelector("[data-public-tender-detail]");
+    if (detail) detail.hidden = true;
     if (statusBadge) statusBadge.textContent = "LOADING";
     if (feedback) {
       feedback.hidden = true;
@@ -928,12 +1129,36 @@
     if (maxBudget) params.set("maxBudget", maxBudget);
     if (openOnly) params.set("openOnly", "true");
 
+    if (minBudget && maxBudget && Number(minBudget) > Number(maxBudget)) {
+      container.innerHTML = '<div class="empty-state tender-empty">Minimum budget must be less than or equal to maximum budget.</div>';
+      if (statusBadge) statusBadge.textContent = "CHECK FILTERS";
+      return;
+    }
     try {
       const tenders = await request(`/api/tenders${params.size ? `?${params}` : ""}`);
-      renderTenderCards(container, tenders, false);
+      if (searchSequence !== publicSearchSequence) return;
+      if (!Array.isArray(tenders)) throw new ApiError(200, "We could not read the tender list. Please try again.");
+      publicTenders = tenders;
+      renderPublicResults();
+      const filters = [keyword ? `“${keyword}”` : "", statusValue ? statusValue.toLowerCase() : "", minBudget ? `from ${formatBudget(minBudget)}` : "", maxBudget ? `up to ${formatBudget(maxBudget)}` : "", openOnly ? "open for bidding" : ""].filter(Boolean);
+      const summary = document.querySelector("[data-filter-summary]");
+      if (summary) summary.textContent = `${tenders.length} ${tenders.length === 1 ? "opportunity" : "opportunities"} · ${filters.length ? filters.join(" · ") : "All public tenders"}`;
       if (statusBadge) statusBadge.textContent = `${tenders.length} RESULT${tenders.length === 1 ? "" : "S"}`;
+      const openCount = tenders.filter((t) => t.status === "PUBLISHED" && t.biddingOpen).length;
+      const closedOrAwarded = tenders.filter((t) => ["CLOSED", "AWARDED"].includes(t.status)).length;
+      const totalBudget = tenders.reduce((sum, t) => sum + (Number(t.estimatedBudget) || 0), 0);
+      renderMetrics("[data-browse-metrics]", [
+        { label: "Matching tenders", value: tenders.length, sub: "In these search results" },
+        { label: "Open for bidding", value: openCount, sub: "Accepting submissions" },
+        { label: "Closed / Awarded", value: closedOrAwarded, sub: "Past bidding window" },
+        { label: "Combined est. budget", value: formatBudget(totalBudget), sub: "Sum of visible tenders" }
+      ]);
     } catch (error) {
-      container.innerHTML = '<div class="empty-state tender-empty">Public tenders could not be loaded.</div>';
+      if (searchSequence !== publicSearchSequence) return;
+      publicTenders = [];
+      document.querySelector("[data-browse-metrics]").hidden = true;
+      document.querySelector("[data-filter-summary]").textContent = "Results unavailable. Try your search again.";
+      container.innerHTML = '<div class="empty-state tender-empty"><p>Public tenders could not be loaded.</p><button class="button button-outline" type="button" data-retry-search>Try again</button></div>';
       if (feedback) {
         feedback.textContent = formatApiError(error);
         feedback.dataset.tone = "error";
@@ -945,7 +1170,7 @@
 
   async function loadOwnTenders() {
     if (!currentUser || currentUser.role !== "BUYER" || !sessionToken) {
-      setTenderFeedback("buyer", "Sign in as Buyer to load tenders owned by your organization.", "error");
+      setTenderFeedback("buyer", "Sign in as a buyer to load tenders owned by your organization.", "error");
       const container = document.querySelector("[data-own-tender-list]");
       if (container) container.innerHTML = '<div class="empty-state tender-empty">Authentication required.</div>';
       return;
@@ -964,6 +1189,15 @@
       const tenders = await request(`/api/tenders/mine${params.size ? `?${params}` : ""}`, { token: sessionToken });
       renderTenderCards(container, tenders, true);
       document.querySelector("[data-buyer-status]").textContent = `${tenders.length} TENDER${tenders.length === 1 ? "" : "S"}`;
+      const drafts = tenders.filter((t) => t.status === "DRAFT").length;
+      const published = tenders.filter((t) => t.status === "PUBLISHED").length;
+      const closedAwarded = tenders.filter((t) => ["CLOSED", "AWARDED"].includes(t.status)).length;
+      renderMetrics("[data-buyer-metrics]", [
+        { label: "Organization tenders", value: tenders.length, sub: "Owned by your buyer org" },
+        { label: "Drafts", value: drafts, sub: "Editable before publish" },
+        { label: "Published", value: published, sub: "Visible to suppliers" },
+        { label: "Closed / Awarded", value: closedAwarded, sub: "Post-bidding stage" }
+      ]);
     } catch (error) {
       if (container) container.innerHTML = '<div class="empty-state tender-empty">My tenders could not be loaded.</div>';
       setTenderFeedback("buyer", formatApiError(error), "error");
@@ -993,6 +1227,7 @@
             <div><p class="card-kicker">${escapeHtml(tender.tenderCode || "NO CODE")}</p><h2>${escapeHtml(tender.title)}</h2></div>
             <span class="status-badge status-${String(tender.status).toLowerCase()}">${escapeHtml(tender.status)}</span>
           </div>
+          ${tenderStepperHtml(tender.status)}
           <p class="tender-detail-description">${escapeHtml(tender.description)}</p>
           <dl class="tender-detail-grid">
             <div><dt>Organization</dt><dd>${escapeHtml(tender.buyerOrgName || "Not available")}</dd></div>
@@ -1003,6 +1238,11 @@
             <div><dt>Created</dt><dd>${escapeHtml(formatInstant(tender.createdAt))}</dd></div>
           </dl>
           <div class="tender-actions">
+            ${ownTender ? tenderLifecycleActions(tender) : ""}
+            ${!ownTender && tender.status === "PUBLISHED" && tender.biddingOpen === true && !currentUser
+              ? '<button class="button button-primary" type="button" data-public-bid-entry>Sign in to prepare a bid →</button>' : ""}
+            ${!ownTender && tender.status === "PUBLISHED" && tender.biddingOpen === true && currentUser?.role === "SELLER"
+              ? '<button class="button button-primary" type="button" data-public-bid-entry>Open supplier workspace to bid →</button>' : ""}
             ${ownTender ? '<button class="button button-outline" type="button" data-buyer-action="back-to-list">Back to my tenders</button>' : '<button class="button button-outline" type="button" data-buyer-action="back-to-browse">Back to public tenders</button>'}
           </div>`;
       }
@@ -1065,7 +1305,7 @@
       return;
     }
     if (!currentUser || currentUser.role !== "BUYER" || !sessionToken) {
-      setTenderFeedback("buyer", "Sign in as Buyer to manage tenders.", "error");
+      setTenderFeedback("buyer", "Sign in as a buyer to manage tenders.", "error");
       return;
     }
 
@@ -1112,9 +1352,10 @@
   }
 
   async function tenderAction(action, id) {
+    if (action === "public-detail") return openTenderDetail(id, false);
     if (!currentUser || currentUser.role !== "BUYER" || !sessionToken) {
       showAuth("login", true);
-      setFeedback("Sign in as Buyer to manage tenders.", "error");
+      setFeedback("Sign in as a buyer to manage tenders.", "error");
       return;
     }
     if (action === "edit") return startTenderEdit(id);
@@ -1200,7 +1441,7 @@
     const form = event.target.closest("[data-seller-bid-form]");
     if (!form) return;
     if (!currentUser || currentUser.role !== "SELLER" || !sessionToken) {
-      setTenderFeedback("seller", "Sign in as Seller to submit or edit a bid.", "error");
+      setTenderFeedback("seller", "Sign in as a supplier to submit or edit a bid.", "error");
       return;
     }
     if (!form.checkValidity()) {
@@ -1228,7 +1469,7 @@
         token: sessionToken,
         body
       });
-      if (!bid || typeof bid.id !== "number") throw new ApiError(200, "The bid response did not match the API contract.");
+      if (!bid || typeof bid.id !== "number") throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       setTenderFeedback("seller", bidId ? "Your bid was updated." : "Your sealed bid was submitted.", "success");
       await loadSellerBids();
       if (!bidId) await loadSellerTenders();
@@ -1263,7 +1504,7 @@
     if (action === "view-award") {
       try {
         const award = await request(`/api/awards/tender/${encodeURIComponent(bid.tenderId)}`, { token: sessionToken });
-        if (!award || award.tenderId !== bid.tenderId) throw new ApiError(200, "The award response did not match the API contract.");
+        if (!award || award.tenderId !== bid.tenderId) throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
         const result = document.querySelector(`[data-seller-award-result="${CSS.escape(String(bid.id))}"]`);
         if (result) {
           result.innerHTML = awardCard(award);
@@ -1330,7 +1571,7 @@
     const form = event.target.closest("[data-admin-evaluation-form]");
     if (!form) return;
     if (!currentUser || currentUser.role !== "ADMIN" || !sessionToken || !adminTender) {
-      setTenderFeedback("admin", "Sign in as Admin to record evaluations.", "error");
+      setTenderFeedback("admin", "Sign in as an evaluator to record evaluations.", "error");
       return;
     }
     const body = parseScoreForm(form);
@@ -1349,7 +1590,7 @@
         token: sessionToken,
         body
       });
-      if (!result || typeof result.id !== "number") throw new ApiError(200, "The evaluation response did not match the API contract.");
+      if (!result || typeof result.id !== "number") throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       if (await openAdminReview(adminTender.id)) setTenderFeedback("admin", "Evaluation saved.", "success");
     } catch (error) {
       setTenderFeedback("admin", formatApiError(error), "error");
@@ -1385,7 +1626,7 @@
     button.textContent = "Updating ranking…";
     try {
       const ranking = await request(`/api/evaluations/tender/${encodeURIComponent(adminTender.id)}/ranking?${adminRankingQuery(form)}`, { token: sessionToken });
-      if (!ranking || !Array.isArray(ranking.rankings)) throw new ApiError(200, "The ranking response did not match the API contract.");
+      if (!ranking || !Array.isArray(ranking.rankings)) throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       const [bids, evaluations] = await Promise.all([
         request(`/api/bids/tender/${encodeURIComponent(adminTender.id)}`, { token: sessionToken }),
         request(`/api/evaluations/tender/${encodeURIComponent(adminTender.id)}`, { token: sessionToken })
@@ -1404,7 +1645,7 @@
     const form = event.target.closest("[data-admin-recommend-form]");
     if (!form) return;
     if (!currentUser || currentUser.role !== "ADMIN" || !sessionToken || !adminTender) {
-      setTenderFeedback("admin", "Sign in as Admin to submit a recommendation.", "error");
+      setTenderFeedback("admin", "Sign in as an evaluator to submit a recommendation.", "error");
       return;
     }
     if (!form.checkValidity()) {
@@ -1438,7 +1679,7 @@
     try {
       const recommendation = await request("/api/approvals", { method: "POST", token: sessionToken, body });
       if (!recommendation || recommendation.tenderId !== adminTender.id) {
-        throw new ApiError(201, "The recommendation response did not match the API contract.");
+        throw new ApiError(201, "We could not confirm the response. Please refresh and try again.");
       }
       setTenderFeedback("admin", "Award recommendation submitted for Buyer approval.", "success");
       await loadAdminQueue();
@@ -1456,7 +1697,7 @@
     event.preventDefault();
     const form = event.target;
     if (!currentUser || currentUser.role !== "BUYER" || !sessionToken) {
-      setTenderFeedback("buyer-workflow", "Sign in as Buyer to approve or reject recommendations.", "error");
+      setTenderFeedback("buyer-workflow", "Sign in as a buyer to approve or reject recommendations.", "error");
       return;
     }
     const submitter = event.submitter;
@@ -1484,7 +1725,7 @@
           : { decision: form.elements.decision.value, comments }
       });
       if (!result || result.tenderStatus !== (action === "approve" ? "AWARDED" : "CLOSED")) {
-        throw new ApiError(200, "The approval response did not match the API contract.");
+        throw new ApiError(200, "We could not confirm the response. Please refresh and try again.");
       }
       setTenderFeedback("buyer-workflow", action === "approve"
         ? "Recommendation approved and contract awarded."
@@ -1505,7 +1746,41 @@
     });
   });
 
-  document.querySelector('[data-action="browse-tenders"]')?.addEventListener("click", loadPublicTenders);
+  document.querySelector("[data-home-search]")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    document.querySelector("[data-browse-form]").reset();
+    document.querySelector("#browse-keyword").value = document.querySelector("#home-keyword").value.trim();
+    showView("browse", true);
+  });
+  document.querySelector("[data-browse-form]")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadPublicTenders();
+  });
+  document.querySelector("[data-clear-search]")?.addEventListener("click", () => {
+    document.querySelector("[data-browse-form]").reset();
+    loadPublicTenders();
+  });
+  document.querySelector("#browse-sort")?.addEventListener("change", renderPublicResults);
+  document.querySelectorAll("[data-local-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const group = tab.dataset.localTab.split("-")[0];
+      document.querySelectorAll(`[data-local-tab^="${group}-"]`).forEach((item) => { item.setAttribute("aria-selected", String(item === tab)); item.tabIndex = item === tab ? 0 : -1; });
+      document.querySelectorAll(`[data-local-panel^="${group}-"]`).forEach((panel) => { panel.hidden = panel.dataset.localPanel !== tab.dataset.localTab; });
+    });
+  });
+  document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
+    tablist.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const tabs = [...tablist.querySelectorAll('button')];
+      const current = tabs.indexOf(document.activeElement);
+      if (current < 0) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      tabs[next].click();
+    });
+  });
+
   document.querySelector('[data-action="load-own-tenders"]')?.addEventListener("click", loadOwnTenders);
   document.querySelector("[data-tender-form]")?.addEventListener("submit", submitTenderForm);
   document.querySelector('[data-buyer-action="new-tender"]')?.addEventListener("click", startTenderCreate);
@@ -1519,6 +1794,14 @@
   });
 
   document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-retry-search]")) loadPublicTenders();
+    if (event.target.closest("[data-public-bid-entry]")) {
+      if (currentUser?.role === "SELLER") showView("seller", true);
+      else if (!currentUser) {
+        showAuth("login", true);
+        setFeedback("Sign in with a supplier account to prepare your bid. New here? Create a supplier account to get started.", "info");
+      }
+    }
     const tenderActionButton = event.target.closest("[data-tender-action]");
     if (tenderActionButton) {
       tenderAction(tenderActionButton.dataset.tenderAction, tenderActionButton.dataset.tenderId);
@@ -1579,7 +1862,7 @@
 
   authModeButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      if (!requestInProgress) showAuth(button.dataset.authMode, true);
+      if (!requestInProgress) showAuth(button.dataset.authMode, !button.hasAttribute("data-auth-tab"));
     });
   });
 
@@ -1588,4 +1871,5 @@
   loginForm.addEventListener("submit", handleLogin);
   document.querySelector('[data-action="logout"]').addEventListener("click", handleLogout);
   updateCompanyField();
+  loadOverviewSnapshot();
 })();
