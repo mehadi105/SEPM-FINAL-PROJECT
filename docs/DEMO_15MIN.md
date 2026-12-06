@@ -2,7 +2,7 @@
 
 ## Before the session
 
-Use a disposable PostgreSQL database and confirm the application health endpoint is `UP`. Prepare one Buyer, two Sellers in distinct organizations, and the bootstrapped Admin. Keep credentials and JWTs off screen. Have one **open** tender with a future deadline and one **closed** tender with two evaluated bids and a pending recommendation; the second tender prevents a live deadline from delaying the presentation. Rehearse the full path using [the five-minute click-through](DEMO_CLICK_THROUGH_5MIN.md). Open the TenderHaat Grafana dashboard through the VPS SSH tunnel, and keep the GitHub Actions run and Render health URL ready if those services are configured.
+Use a disposable PostgreSQL database and confirm the application health endpoint is `UP`. Prepare one Buyer, two Sellers in distinct organizations, and the bootstrapped Admin. Keep credentials and JWTs off screen. Have one **open** tender with a future deadline and one **closed** tender with two evaluated bids and a pending recommendation; the second tender prevents a live deadline from delaying the presentation. Rehearse the full path using [the five-minute click-through](DEMO_CLICK_THROUGH_5MIN.md). Open the TenderHaat Grafana dashboard through the VPS SSH tunnel, and keep the GitHub Actions run and live VPS health endpoint ready.
 
 ## Presentation schedule
 
@@ -15,7 +15,7 @@ Use a disposable PostgreSQL database and confirm the application health endpoint
 | 7:00–8:00 | Security gate | Attempt to inspect open-tender bids as Buyer or Admin; explain the `403` response. Do not claim early closing is supported. |
 | 8:00–10:30 | Admin UI on prepared closed tender | Show post-deadline bids, technical and financial scores, ranking algorithms, and the recommendation. Explain State, Chain of Responsibility, Strategy, and Factory in the corresponding action. |
 | 10:30–12:00 | Buyer and Seller UI | Show the pending recommendation, approve it, and display the award to the winning and non-winning Sellers. Mention the transaction and audit log. |
-| 12:00–13:15 | GitHub and deployments | Show a reviewed PR into `develop`, the release PR into `main`, test and Docker jobs, and the automatic Render deploy job after merge. Open the Render health endpoint and the additional VPS URL if live. |
+| 12:00–13:15 | GitHub and deployment | Show a reviewed PR into `develop`, the release PR into `main`, and the passing test and Docker jobs. Open the live VPS URL and its health endpoint. |
 | 13:15–14:15 | Grafana dashboard | Show scrape health `1`, request rate, response time, JVM memory, and uptime. Generate a few public tender requests if the graphs are empty. |
 | 14:15–15:00 | Test evidence and wrap-up | Show the CI test summary, mention PostgreSQL-backed integration tests, and invite questions. |
 
@@ -24,7 +24,7 @@ Use a disposable PostgreSQL database and confirm the application health endpoint
 1. Both Sellers are in different organizations, and neither can view the other's bid before closure.
 2. The prepared closed tender's deadline is in the past, has two bids, and is ready for the Admin/Buyer path.
 3. The Buyer and Seller browser sessions are distinct; no credentials appear in screenshots or screen sharing.
-4. The GitHub workflow actually shows `test`, `docker`, and `deploy` success for a `main` push before presenting automatic Render deployment as complete.
-5. The submitted Render URL returns `UP`; the VPS health endpoint returns `UP`; Grafana's scrape health is `1`.
+4. The GitHub workflow shows `test` and `docker` success for the release.
+5. The VPS health endpoint returns `UP` and Grafana's scrape health is `1`.
 
 If an external service is unavailable, state that it was not verified and show the configuration and CI evidence rather than claiming a live deployment.

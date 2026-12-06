@@ -135,19 +135,18 @@ To build the production multi-stage image directly:
 docker build -t tenderhaat:local .
 ```
 
-## CI/CD & Render Deployment
+## CI/CD
 
 `.github/workflows/ci.yml` runs on pushes (`feature/**`, `develop`, `main`), pull requests, and manual `workflow_dispatch`:
 
 1. **`Java 21 tests and package`**: provisions a `postgres:16-alpine` service container (`tenderhaat_test`) and runs `mvn -B -ntp clean verify`.
 2. **`Docker image build`** (`needs: test`): runs only after Maven and PostgreSQL verification passes, validates `docker compose --env-file .env.example config`, and builds the Docker image.
-3. **`Deploy to Render`** (`needs: [test, docker]`, on `push` to `main` or manual `workflow_dispatch` from `main`): triggers `RENDER_DEPLOY_HOOK_URL` in the `production` GitHub Actions environment and optionally polls `/actuator/health`.
 
-Render infrastructure is declared in `render.yaml` (Docker web service + PostgreSQL 16 database). See [the Render deployment guide](docs/DEPLOYMENT.md) for hook and environment setup. The Render service URL must be submitted separately once its live health endpoint has been verified.
+Release reviewed changes from `develop` to `main` through a pull request. After updating the source on the VPS, rebuild and restart the production stack with `docker compose -f docker-compose.vps.yml up -d --build`. See [the VPS guide](VPS_DEPLOY.md) for the full release procedure.
 
 ## VPS Deployment and Monitoring
 
-The additional VPS deployment is served at [https://tenderhaat.patronbd.shop](https://tenderhaat.patronbd.shop). On the VPS, `docker-compose.vps.yml` builds the Java 21 application and runs it with PostgreSQL on an internal Docker network; the app binds to `127.0.0.1:8080`, where Nginx proxies HTTPS traffic. Certbot manages the TLS certificate. `setup-vps.sh` creates `.env` with random database, JWT, admin, and Grafana passwords when needed, then starts the stack. The PostgreSQL port and Prometheus are not published to the public network.
+The live VPS deployment is served at [https://tenderhaat.patronbd.shop](https://tenderhaat.patronbd.shop). On the VPS, `docker-compose.vps.yml` builds the Java 21 application and runs it with PostgreSQL on an internal Docker network; the app binds to `127.0.0.1:8080`, where Nginx proxies HTTPS traffic. Certbot manages the TLS certificate. `setup-vps.sh` creates `.env` with random database, JWT, admin, and Grafana passwords when needed, then starts the stack. The PostgreSQL port and Prometheus are not published to the public network.
 
 ```bash
 cd /var/tenderhaat
