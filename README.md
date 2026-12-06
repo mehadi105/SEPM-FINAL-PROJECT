@@ -141,7 +141,7 @@ docker build -t tenderhaat:local .
 
 1. **`Java 21 tests and package`**: provisions a `postgres:16-alpine` service container (`tenderhaat_test`) and runs `mvn -B -ntp clean verify`.
 2. **`Docker image build`** (`needs: test`): runs only after Maven and PostgreSQL verification passes, validates `docker compose --env-file .env.example config`, and builds the Docker image.
-3. **`Deploy to Render`** (`needs: [test, docker]`, on `push` to `main` or manual `workflow_dispatch` from `main`): triggers `RENDER_DEPLOY_HOOK_URL` in the `production` GitHub Actions environment and optionally polls `/actuator/health`.
+3. **`Deploy to Render`** (`needs: [test, docker]`): runs on `main` only when the repository variable `RENDER_DEPLOY_ENABLED` is `true`. It triggers `RENDER_DEPLOY_HOOK_URL` in the `production` GitHub Actions environment and optionally polls `/actuator/health`. For the current VPS-only deployment, leave this variable unset so the Render job is skipped.
 
 Render infrastructure is declared in `render.yaml` (Docker web service + PostgreSQL 16 database). See [the Render deployment guide](docs/DEPLOYMENT.md) for hook and environment setup. The Render service URL must be submitted separately once its live health endpoint has been verified.
 

@@ -31,11 +31,11 @@ Never commit secrets to Git. Set these in the Render service environment before 
 
 1. `test` (**Java 21 tests and package**): provisions `postgres:16-alpine` (`tenderhaat_test`) and executes `mvn -B -ntp clean verify` (Surefire unit tests + Failsafe Flyway/PostgreSQL integration tests).
 2. `docker` (**Docker image build**, `needs: test`): validates `docker compose --env-file .env.example config` and builds the multi-stage `Dockerfile`.
-3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): automatically runs after a successful `push` to `main` (and can also be started by `workflow_dispatch` from `main`) inside the GitHub Environment `production`.
+3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): automatically runs after a successful `push` to `main` (and can also be started by `workflow_dispatch` from `main`) only when the repository variable `RENDER_DEPLOY_ENABLED` is `true`. It is skipped for the current VPS-only deployment.
 
 ### Repository / Environment Setup Checklist
 
-In GitHub **Settings -> Environments -> New environment (`production`)**:
+If adding Render later, first set repository variable `RENDER_DEPLOY_ENABLED=true` under **Settings -> Secrets and variables -> Actions -> Variables**. Then, in GitHub **Settings -> Environments -> New environment (`production`)**:
 1. Restrict **Deployment branches** to `main`. Leave environment **Required reviewers** disabled for unattended automatic deployment. Require at least one teammate approval in the `main` branch protection rules instead; that review happens before the PR merge and resulting `push` event.
 2. Add Environment Secret:
    - `RENDER_DEPLOY_HOOK_URL`: Render Web Service Deploy Hook URL (copied from Render Dashboard -> Settings -> Deploy Hook).
