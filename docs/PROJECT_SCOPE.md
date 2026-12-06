@@ -25,7 +25,7 @@ TenderHaat is a role-based e-tendering and bid evaluation web application built 
 - **Audit trail & notifications:**
   - Recording state-changing procurement actions synchronously in `audit_logs` and dispatching post-commit `NotificationMessage` events via `ProcurementNotificationObserver` (`LoggingNotificationChannel`).
 - **Engineering & delivery requirements:**
-  - PostgreSQL schema managed by Flyway migrations (`V1` + `V2`), unit/slice tests, PostgreSQL-backed integration tests, multi-stage `Dockerfile` + `docker-compose.yml`, GitHub Actions CI (`Java 21 tests and package` + `Docker image build`), and Render Blueprint (`render.yaml`).
+  - PostgreSQL schema managed by Flyway migrations (`V1` + `V2`), unit/slice tests, PostgreSQL-backed integration tests, multi-stage `Dockerfile` + `docker-compose.yml`, GitHub Actions CI (`Java 21 tests and package` + `Docker image build`), and a VPS deployment with Nginx, TLS, Prometheus, and Grafana.
 
 ---
 
@@ -75,9 +75,9 @@ All core backend, frontend, Docker, and CI deliverables are merged on `develop` 
   - **Auth & Security:** `AuthController`, `AuthService`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `JpaAuthAccountGateway`, `JpaRevokedTokenStore`, `AdminBootstrap`.
   - **Persistence:** Flyway migrations `V1__init_schema.sql` (11 tables) and `V2__seed_roles.sql`, JPA entities, and Spring Data repositories (`com.tenderhaat.domain.*`).
   - **Domain Controllers, Services & Patterns:** `TenderController`/`TenderService` (`TenderStateMachine`, `TenderSpecifications`), `BidController`/`BidService` (`BidValidationChain` + 5 handlers), `EvaluationController`/`EvaluationService` (`ScoringStrategyFactory` + `WeightedScoringStrategy`, `QualityCostScoringStrategy`, `LowestPriceScoringStrategy`), `ApprovalController`/`AwardController`/`AuditController`/`ApprovalService`/`ProcurementWorkflowSupport`, and `ProcurementNotificationObserver` (`LoggingNotificationChannel`).
-  - **Frontend & Infrastructure:** Role-aware UI (`src/main/resources/static/*`), `Dockerfile`, `docker-compose.yml`, `render.yaml`, `docs/DEPLOYMENT.md`, and `.github/workflows/ci.yml`.
+  - **Frontend & Infrastructure:** Role-aware UI (`src/main/resources/static/*`), `Dockerfile`, `docker-compose.yml`, `docker-compose.vps.yml`, `VPS_DEPLOY.md`, and `.github/workflows/ci.yml`.
 - **Verified CI & Test Evidence (see [TEST_PLAN.md](TEST_PLAN.md)):**
   - **68 Surefire unit & WebMvc slice tests** across 16 test classes (including 24 service-layer unit tests and 19 pattern tests).
   - **29 Failsafe PostgreSQL + Flyway integration tests** across 5 IT classes (23 controller/API ITs including `TenderHaatApiIntegrationIT` and `EvaluationApprovalAwardIT`, plus 6 `@DataJpaTest` repository/migration ITs in `DatabaseMigrationAndRepositoryIT`).
   - **Combined `mvn -B -ntp clean verify` total:** **97 passing tests** (0 failures, 0 errors, 0 skipped), verified in GitHub Actions `develop` run #62 (`1633908`, `https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47551682256`), including red-to-green CI proof (runs #49/#50) and Docker Compose validation.
-  - **Deployment Readiness Note:** `render.yaml` and the `ci.yml` `Deploy to Render` job (`production` environment) are configured; live Render deployment is triggered once the repository admin configures the GitHub `production` environment with `RENDER_DEPLOY_HOOK_URL` and Render service environment variables.
+  - **Deployment Status:** The application is served from the VPS at `https://tenderhaat.patronbd.shop`; CI verifies tests and the Docker build, and the VPS release procedure is documented in `VPS_DEPLOY.md`.

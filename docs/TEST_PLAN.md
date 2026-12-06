@@ -96,7 +96,6 @@ docker compose up --build -d
    - **GitHub Actions CI Pass (Run #50):** `https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823`
      - `Java 21 tests and package`: `success` (`https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823/job/145739484880`)
      - `Docker image build`: `success` (`https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823/job/145740053631`)
-     - `Deploy to Render`: `skipped` (not triggered on feature/PR runs; manually triggered via `workflow_dispatch` on `main` rather than automatic on every `push` to `main`)
 
 ---
 
@@ -115,5 +114,5 @@ Actuator & API Probe:          GET /actuator/health -> {"status":"UP","groups":[
 Flyway & Seed Check:           flyway_schema_history -> 1 (init schema, success=t), 2 (seed roles, success=t); roles -> ADMIN, BUYER, SELLER; cleaned up via docker compose down -v
 CI Red Run (Run #49):          https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47540555408 (failure)
 CI Green Run (Run #50):        https://github.com/mehadi105/SEPM-FINAL-PROJECT/actions/runs/47541151823 (success)
-Render & Protected Env Status: render.yaml Blueprint + ci.yml protected 'production' environment job ready (docs/DEPLOYMENT.md, manual workflow_dispatch on main); live Render deployment not yet triggered (GitHub Environments count = 0; requires repo admin to configure 'production' environment with RENDER_DEPLOY_HOOK_URL secret and Render dashboard admin bootstrap env vars)
+Deployment Status:             Live VPS service at https://tenderhaat.patronbd.shop; see VPS_DEPLOY.md for setup, release, monitoring, and recovery
 ```
