@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102a43">
+  <meta name="theme-color" content="#172b3a">
   <meta name="description" content="TenderHaat is a secure e-tendering and bid evaluation platform.">
   <title>TenderHaat | E-Tendering Platform</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -18,91 +18,121 @@
       <a class="brand" href="#overview" aria-label="TenderHaat home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 40 40" focusable="false">
-            <path d="M7 10.5 20 4l13 6.5v19L20 36 7 29.5z" fill="currentColor" opacity=".18"/>
-            <path d="m12 13 8-4 8 4v5l-8 4-8-4zm0 9 8 4 8-4m-8 0v9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+            <rect width="40" height="40" rx="10" fill="currentColor" opacity=".12"/>
+            <path d="m11 13.5 9-4.5 9 4.5v13L20 31l-9-4.5z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+            <path d="m11 13.5 9 4.5 9-4.5M20 18v13" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
           </svg>
         </span>
-        <span class="brand-name">Tender<span>Haat</span><small>PUBLIC PROCUREMENT, MADE CLEAR</small></span>
+        <span class="brand-name">Tender<span>Haat</span><small>E-PROCUREMENT PLATFORM</small></span>
       </a>
 
       <nav class="primary-nav" aria-label="Main navigation">
-        <button class="nav-link is-active" type="button" data-view="overview" aria-controls="overview-view" aria-current="page">Overview</button>
-        <button class="nav-link" type="button" data-view="browse" aria-controls="browse-view">Tenders</button>
-        <button class="nav-link" type="button" data-view="buyer" data-role-nav="BUYER" aria-controls="buyer-view" hidden>Buyer</button>
-        <button class="nav-link" type="button" data-view="seller" data-role-nav="SELLER" aria-controls="seller-view" hidden>Seller</button>
-        <button class="nav-link" type="button" data-view="admin" data-role-nav="ADMIN" aria-controls="admin-view" hidden>Admin</button>
+        <button class="nav-link is-active" type="button" data-view="overview" aria-controls="overview-view" aria-current="page">Home</button>
+        <button class="nav-link" type="button" data-view="browse" aria-controls="browse-view">Find tenders</button>
+        <button class="nav-link" type="button" data-view="buyer" data-role-nav="BUYER" aria-controls="buyer-view" hidden>My workspace</button>
+        <button class="nav-link" type="button" data-view="seller" data-role-nav="SELLER" aria-controls="seller-view" hidden>My workspace</button>
+        <button class="nav-link" type="button" data-view="admin" data-role-nav="ADMIN" aria-controls="admin-view" hidden>My workspace</button>
       </nav>
 
       <div class="header-actions" aria-label="Account actions">
-        <button class="button button-quiet" type="button" data-auth-mode="login">Log in</button>
-        <button class="button button-primary button-small" type="button" data-auth-mode="register">Register</button>
+        <button class="button button-quiet button-small" type="button" data-auth-mode="login">Log in</button>
+        <button class="button button-primary button-small" type="button" data-auth-mode="register">Get started</button>
         <span class="account-summary" data-account-summary hidden></span>
-        <button class="button button-quiet" type="button" data-action="logout" hidden>Log out</button>
+        <button class="button button-outline button-small" type="button" data-action="logout" hidden>Log out</button>
       </div>
     </div>
   </header>
 
   <main id="main-content" class="page-shell">
-    <div class="notice" role="status">
-      <span class="notice-dot" aria-hidden="true"></span>
-      <p data-app-notice><strong>Procurement workspace</strong><span> Buyer, Seller, and Admin workflows use the TenderHaat REST APIs. The server remains authoritative for access and state.</span></p>
+    <div class="notice" data-notice-bar role="status">
+      <span class="notice-icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v4.5M10 6.2h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
+      </span>
+      <p data-app-notice><strong>Procurement workspace</strong><span> Discover opportunities, manage bids, and move procurement forward in one place.</span></p>
     </div>
 
     <div class="view-status sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <section class="view-panel auth-view" id="auth-view" data-view-panel="auth" aria-labelledby="auth-title" hidden>
       <div class="auth-intro">
-        <p class="eyebrow"><span class="eyebrow-line"></span> YOUR TENDERHAAT ACCOUNT</p>
+        <p class="eyebrow"><span class="eyebrow-line"></span> SECURE ACCESS</p>
         <h1 id="auth-title">Welcome to a <span>clearer process.</span></h1>
-        <p>Sign in to continue to your role-based workspace, or create a Buyer or Seller account.</p>
-        <div class="auth-security-note"><span aria-hidden="true">◇</span><span>Your password is sent only to the authentication API and is never saved in browser storage.</span></div>
+        <p class="auth-lead">Sign in to open your organization's procurement workspace, or create a buyer or supplier account.</p>
+
+        <ul class="auth-highlights">
+          <li>
+            <span class="highlight-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5 16 5v4.5c0 4-2.5 6.8-6 8.3-3.5-1.5-6-4.3-6-8.3V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m7.5 10.2 1.7 1.7 3.4-3.6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg></span>
+            <div>
+              <strong>A workspace for your organization</strong>
+              <span>Keep your tenders, submissions, and decisions together.</span>
+            </div>
+          </li>
+          <li>
+            <span class="highlight-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+            <div>
+              <strong>Access that fits your role</strong>
+              <span>Buyers publish opportunities. Suppliers discover tenders and submit bids.</span>
+            </div>
+          </li>
+        </ul>
       </div>
+
       <div class="auth-card">
         <div class="auth-card-heading">
-          <div><p class="card-kicker" data-auth-kicker>YOUR ACCOUNT</p><h2 data-auth-heading>Sign in</h2></div>
-          <span class="auth-badge">SECURE ACCESS</span>
+          <div>
+            <p class="card-kicker" data-auth-kicker>YOUR ACCOUNT</p>
+            <h2 data-auth-heading>Sign in</h2>
+          </div>
+          <span class="auth-badge">WELCOME</span>
         </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="auth-tab is-active" data-auth-mode="login" role="tab" id="auth-tab-login" aria-controls="auth-panel-login" aria-selected="true" tabindex="0" data-auth-tab="login">Sign in</button>
+          <button type="button" class="auth-tab" data-auth-mode="register" role="tab" id="auth-tab-register" aria-controls="auth-panel-register" aria-selected="false" tabindex="-1" data-auth-tab="register">Create account</button>
+        </div>
+
         <p class="auth-feedback" data-auth-feedback role="status" aria-live="polite" aria-atomic="true" hidden></p>
 
-        <form data-auth-form="login" novalidate>
+        <form id="auth-panel-login" role="tabpanel" aria-labelledby="auth-tab-login" data-auth-form="login" novalidate>
           <div class="form-field">
             <label for="login-email">Email address</label>
-            <input id="login-email" name="email" type="email" autocomplete="username" required>
+            <input id="login-email" name="email" type="email" autocomplete="username" placeholder="name@organization.com" required>
           </div>
           <div class="form-field">
             <label for="login-password">Password</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
           </div>
           <button class="button button-primary auth-submit" type="submit">Sign in</button>
           <p class="auth-switch">New to TenderHaat? <button type="button" data-auth-mode="register">Create an account</button></p>
         </form>
 
-        <form data-auth-form="register" hidden novalidate>
+        <form id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" data-auth-form="register" hidden novalidate>
           <div class="form-field">
             <label for="register-full-name">Full name</label>
-            <input id="register-full-name" name="fullName" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+            <input id="register-full-name" name="fullName" type="text" autocomplete="name" minlength="2" maxlength="120" placeholder="Jane Doe" required>
           </div>
           <div class="form-field">
-            <label for="register-email">Email address</label>
-            <input id="register-email" name="email" type="email" autocomplete="email" maxlength="180" required>
+            <label for="register-email">Work email address</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" maxlength="180" placeholder="jane@company.com" required>
           </div>
           <div class="form-field">
             <label for="register-password">Password</label>
-            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" required>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" placeholder="Minimum 12 characters" required>
             <small class="field-hint" id="password-hint">Use 12 to 128 characters.</small>
           </div>
-          <div class="form-field">
-            <label for="register-role">Account type</label>
-            <select id="register-role" name="role" required>
-              <option value="" selected disabled>Select Buyer or Seller</option>
-              <option value="BUYER">Buyer</option>
-              <option value="SELLER">Seller</option>
-            </select>
-          </div>
-          <div class="form-field" data-company-field>
-            <label for="register-company-name">Organization / company name</label>
-            <input id="register-company-name" name="companyName" type="text" autocomplete="organization" minlength="2" maxlength="160" required>
-            <small class="field-hint">Required for Buyer and Seller accounts.</small>
+          <div class="form-grid-two">
+            <div class="form-field">
+              <label for="register-role">Account type</label>
+              <select id="register-role" name="role" required>
+                <option value="" selected disabled>Choose your account type</option>
+                <option value="BUYER">Buyer — publish tenders</option>
+                <option value="SELLER">Supplier — submit bids</option>
+              </select>
+            </div>
+            <div class="form-field" data-company-field>
+              <label for="register-company-name">Organization / company</label>
+              <input id="register-company-name" name="companyName" type="text" autocomplete="organization" minlength="2" maxlength="160" placeholder="Acme Procurement" required>
+            </div>
           </div>
           <button class="button button-primary auth-submit" type="submit">Create account</button>
           <p class="auth-switch">Already registered? <button type="button" data-auth-mode="login">Sign in</button></p>
@@ -113,75 +143,112 @@
     <section class="view-panel" id="overview-view" data-view-panel="overview" aria-labelledby="overview-title">
       <div class="hero">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-line"></span> A clearer way to procure</p>
-          <h1 id="overview-title">Good work starts<br>with <span>good tenders.</span></h1>
-          <p class="hero-intro">A transparent space for purchasing teams, suppliers, and evaluation committees to move procurement forward with confidence.</p>
-          <div class="hero-actions">
-            <button class="button button-primary" type="button" data-view="buyer">Explore buyer workspace <span aria-hidden="true">→</span></button>
-            <button class="button button-outline" type="button" data-view="seller">For suppliers</button>
-            <button class="button button-outline" type="button" data-view="browse">Browse tenders</button>
-          </div>
-          <p class="hero-footnote"><span class="secure-icon" aria-hidden="true">✓</span> Designed for secure, accountable procurement</p>
+          <p class="eyebrow"><span class="eyebrow-line"></span> OPPORTUNITY STARTS HERE</p>
+          <h1 id="overview-title">Find the right opportunity.<br><span>Make every bid count.</span></h1>
+          <p class="hero-intro">Connect your next project with the right partners. Discover public tenders and manage every step from proposal to award.</p>
+          <form class="hero-search" data-home-search role="search">
+            <label for="home-keyword">What opportunity are you looking for?</label>
+            <div><input id="home-keyword" type="search" placeholder="Try construction, IT equipment, consulting…"><button class="button button-primary" type="submit">Find tenders <span aria-hidden="true">→</span></button></div>
+          </form>
+          <p class="hero-secondary">Buying for your organization? <button class="text-link" type="button" data-view="buyer">Publish a tender →</button></p>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="art-orbit orbit-one"></div>
-          <div class="art-orbit orbit-two"></div>
-          <div class="art-card art-card-back"><span class="art-card-mark">TH</span><span class="art-line"></span><span class="art-line short"></span><span class="art-stamp">OPEN</span></div>
-          <div class="art-card art-card-front">
-            <span class="art-card-label">TENDERHaat / PROCUREMENT</span>
-            <span class="art-document"><span></span><span></span><span></span></span>
-            <span class="art-card-title">Opportunity<br>starts here.</span>
-            <span class="art-card-bottom"><span class="art-dot"></span> Clear. Fair. Accountable.</span>
+
+        <div class="hero-preview" aria-label="Live tender directory summary">
+          <div class="preview-shell">
+            <div class="preview-topbar">
+              <span class="preview-label">THE DIRECTORY AT A GLANCE</span>
+              <span class="status-badge status-published" data-overview-live-badge>LIVE DIRECTORY</span>
+            </div>
+
+            <div class="preview-kpis">
+              <div class="preview-kpi">
+                <span class="kpi-label">Public tenders</span>
+                <strong class="kpi-value" data-overview-total>—</strong>
+              </div>
+              <div class="preview-kpi">
+                <span class="kpi-label">Open now</span>
+                <strong class="kpi-value kpi-accent" data-overview-open>—</strong>
+              </div>
+              <div class="preview-kpi">
+                <span class="kpi-label">Closed / Awarded</span>
+                <strong class="kpi-value" data-overview-closed>—</strong>
+              </div>
+            </div>
+
+            <div class="preview-featured" data-overview-featured>
+              <div class="preview-featured-head">
+                <span class="tender-code">DIRECTORY</span>
+                <span class="status-badge status-draft">CONNECTING</span>
+              </div>
+              <p class="preview-featured-title">Checking public tender directory…</p>
+              <p class="preview-featured-meta">Explore current opportunities from purchasing organizations.</p>
+            </div>
+
           </div>
-          <span class="art-sparkle sparkle-one">✳</span><span class="art-sparkle sparkle-two">✦</span>
         </div>
       </div>
+
+      <section class="lifecycle-strip" aria-label="How TenderHaat works">
+        <div class="lifecycle-step"><span class="lifecycle-num">01</span><div><h3>Find your fit</h3><p>Search opportunities by scope, budget, and deadline.</p></div></div>
+        <div class="lifecycle-step"><span class="lifecycle-num">02</span><div><h3>Put your best bid forward</h3><p>Prepare your proposal and submit before the deadline.</p></div></div>
+        <div class="lifecycle-step"><span class="lifecycle-num">03</span><div><h3>Move forward together</h3><p>Follow evaluations, decisions, and contract awards.</p></div></div>
+      </section>
 
       <div class="section-heading">
-        <div><p class="eyebrow">One platform, three perspectives</p><h2>Built around the people who make it happen</h2></div>
-        <p>Sign in to open your role's workspace. Backend authorization remains the source of access control.</p>
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR WORKSPACE</p>
+          <h2>A clear next step for every team</h2>
+        </div>
+        <p>Choose your workspace to get started.</p>
       </div>
+
       <div class="role-grid">
         <article class="role-card buyer-card">
-          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 20V8l6-4 6 4v12M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 20v-3h4v3"/></svg></div>
-          <span class="role-tag">FOR PURCHASING TEAMS</span>
-          <h3>Buyer</h3>
-          <p>Prepare opportunities, define requirements, and follow each tender through its lifecycle.</p>
-          <button class="text-link" type="button" data-view="buyer">Preview buyer workspace <span aria-hidden="true">→</span></button>
+          <div class="role-card-top">
+            <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 20V8l6-4 6 4v12M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 20v-3h4v3"/></svg></div>
+            <span class="role-tag">PURCHASING TEAMS</span>
+          </div>
+          <h3>Buyer Workspace</h3>
+          <p>Draft tenders, publish opportunities, manage deadlines, and approve committee recommendations.</p>
+          <button class="text-link" type="button" data-view="buyer">Open buyer workspace <span aria-hidden="true">→</span></button>
         </article>
+
         <article class="role-card seller-card">
-          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M8 12h8M8 15h8M10 20v-3h4v3"/></svg></div>
-          <span class="role-tag">FOR SUPPLIERS</span>
-          <h3>Seller</h3>
-          <p>Discover relevant opportunities and prepare compliant submissions before deadlines.</p>
-          <button class="text-link" type="button" data-view="seller">Preview seller workspace <span aria-hidden="true">→</span></button>
+          <div class="role-card-top">
+            <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M8 12h8M8 15h8M10 20v-3h4v3"/></svg></div>
+            <span class="role-tag">SUPPLIERS &amp; VENDORS</span>
+          </div>
+          <h3>Supplier workspace</h3>
+          <p>Discover open tenders, prepare compliant proposals, and track sealed submissions and awards.</p>
+          <button class="text-link" type="button" data-view="seller">Open supplier workspace <span aria-hidden="true">→</span></button>
         </article>
+
         <article class="role-card admin-card">
-          <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6zm-3 9 2 2 4-4"/></svg></div>
-          <span class="role-tag">FOR EVALUATION COMMITTEES</span>
-          <h3>Admin</h3>
-          <p>Support controlled evaluation, recommendations, and accountable oversight.</p>
-          <button class="text-link" type="button" data-view="admin">Preview admin workspace <span aria-hidden="true">→</span></button>
+          <div class="role-card-top">
+            <div class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6zm-3 9 2 2 4-4"/></svg></div>
+            <span class="role-tag">EVALUATION COMMITTEE</span>
+          </div>
+          <h3>Evaluation workspace</h3>
+          <p>Evaluate opened bids after deadlines pass, compare rankings, and issue award recommendations.</p>
+          <button class="text-link" type="button" data-view="admin">Open evaluation workspace <span aria-hidden="true">→</span></button>
         </article>
       </div>
 
-      <div class="trust-strip">
-        <span class="trust-icon" aria-hidden="true">✦</span>
-        <p><strong>Built for trust at every step.</strong> Clear requirements. Fair participation. Accountable decisions.</p>
-        <span class="trust-caption">TENDERHAAT / CSE 3220</span>
-      </div>
     </section>
 
     <section class="view-panel" id="browse-view" data-view-panel="browse" aria-labelledby="browse-title" hidden>
       <div class="workspace-heading browse-heading">
         <div>
           <p class="eyebrow"><span class="eyebrow-line"></span> PUBLIC TENDER DIRECTORY</p>
-          <h1 id="browse-title">Explore <span>opportunities.</span></h1>
-          <p class="workspace-intro">Browse published, closed, and awarded tenders using the public tender API.</p>
+          <h1 id="browse-title">Find your next <span>opportunity.</span></h1>
+          <p class="workspace-intro">Search published, closed, and awarded tenders directly from the public procurement directory.</p>
         </div>
         <span class="preview-badge" data-browse-status>READY TO LOAD</span>
       </div>
-      <div class="browse-tools" aria-label="Public tender filters">
+
+      <div class="metrics-strip" data-browse-metrics hidden></div>
+
+      <form class="browse-tools" data-browse-form role="search" aria-label="Public tender filters">
         <div class="form-field">
           <label for="browse-status">Status</label>
           <select id="browse-status" name="status">
@@ -193,42 +260,49 @@
         </div>
         <div class="form-field browse-search">
           <label for="browse-keyword">Keyword</label>
-          <input id="browse-keyword" name="keyword" type="search" placeholder="Title or description">
+          <input id="browse-keyword" name="keyword" type="search" placeholder="Search title or description…">
         </div>
         <div class="form-field">
-          <label for="browse-min-budget">Minimum budget</label>
-          <input id="browse-min-budget" name="minBudget" type="number" min="0.01" step="0.01" inputmode="decimal">
+          <label for="browse-min-budget">Min budget (BDT)</label>
+          <input id="browse-min-budget" name="minBudget" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">
         </div>
         <div class="form-field">
-          <label for="browse-max-budget">Maximum budget</label>
-          <input id="browse-max-budget" name="maxBudget" type="number" min="0.01" step="0.01" inputmode="decimal">
+          <label for="browse-max-budget">Max budget (BDT)</label>
+          <input id="browse-max-budget" name="maxBudget" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Any">
         </div>
         <label class="check-field" for="browse-open-only">
           <input id="browse-open-only" type="checkbox" name="openOnly">
           <span>Open only</span>
         </label>
-        <button class="button button-primary" type="button" data-action="browse-tenders">Search tenders</button>
-      </div>
+        <button class="button button-primary" type="submit" data-action="browse-tenders">Search</button>
+        <button class="button button-quiet" type="button" data-clear-search>Clear</button>
+      </form>
+      <div class="results-toolbar"><p data-filter-summary aria-live="polite">All public tenders</p><div class="sort-control"><label for="browse-sort">Sort results</label><select id="browse-sort"><option value="deadline">Open first, deadline soonest</option><option value="budget-asc">Budget: low to high</option><option value="budget-desc">Budget: high to low</option></select></div></div>
       <p class="tender-feedback" data-browse-feedback role="status" aria-live="polite" hidden></p>
       <div class="tender-list" data-browse-list aria-live="polite">
-        <div class="empty-state tender-empty">Choose search to load public tenders. No records are fabricated.</div>
+        <div class="empty-state tender-empty">Search the directory to find your next opportunity.</div>
       </div>
       <article class="tender-detail-card" data-public-tender-detail hidden></article>
     </section>
 
     <section class="view-panel" id="buyer-view" data-view-panel="buyer" aria-labelledby="buyer-title" hidden>
       <div class="workspace-heading">
-        <div><p class="eyebrow"><span class="eyebrow-line"></span> BUYER WORKSPACE</p><h1 id="buyer-title">Plan your next <span>opportunity.</span></h1>
-          <p class="workspace-intro">Manage tenders owned by your authenticated buyer organization.</p></div>
-        <span class="preview-badge" data-buyer-status>AUTH REQUIRED</span>
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> BUYER WORKSPACE</p>
+          <h1 id="buyer-title">Plan your next <span>opportunity.</span></h1>
+          <p class="workspace-intro">Create drafts, publish tenders, monitor submission deadlines, and finalize award approvals.</p>
+        </div>
+        <span class="preview-badge" data-buyer-status>SIGN IN TO CONTINUE</span>
       </div>
+
+      <div class="metrics-strip" data-buyer-metrics hidden></div>
+
       <div class="buyer-toolbar">
         <div class="buyer-tabs" role="tablist" aria-label="Buyer tender sections">
           <button type="button" role="tab" aria-selected="true" data-buyer-tab="list">My tenders</button>
-          <button type="button" role="tab" aria-selected="false" data-buyer-tab="create">Create tender</button>
-          <button type="button" role="tab" aria-selected="false" data-buyer-tab="workflow">Recommendations &amp; awards</button>
+          <button type="button" role="tab" aria-selected="false" data-buyer-tab="workflow">Approvals &amp; awards</button>
         </div>
-        <button class="button button-primary button-small" type="button" data-buyer-action="new-tender">Create tender</button>
+        <button class="button button-primary button-small" type="button" data-buyer-action="new-tender">+ Create tender</button>
       </div>
       <p class="tender-feedback" data-buyer-feedback role="status" aria-live="polite" hidden></p>
 
@@ -247,12 +321,12 @@
           </div>
           <div class="form-field buyer-search">
             <label for="buyer-keyword">Keyword</label>
-            <input id="buyer-keyword" name="keyword" type="search" placeholder="Tender title or description">
+            <input id="buyer-keyword" name="keyword" type="search" placeholder="Search tender title or description…">
           </div>
           <button class="button button-outline" type="button" data-action="load-own-tenders">Search my tenders</button>
         </div>
         <div class="tender-list" data-own-tender-list aria-live="polite">
-          <div class="empty-state tender-empty">Sign in as Buyer to load your tenders.</div>
+          <div class="empty-state tender-empty">Sign in as a buyer to load your tenders.</div>
         </div>
       </div>
 
@@ -264,26 +338,28 @@
           </div>
           <form class="tender-form" data-tender-form novalidate>
             <input type="hidden" name="tenderId">
-            <div class="form-field">
-              <label for="tender-code">Tender code <span>(optional)</span></label>
-              <input id="tender-code" name="tenderCode" type="text" maxlength="64" placeholder="TH-2026-001">
+            <div class="tender-form-grid">
+              <div class="form-field">
+                <label for="tender-code">Tender code <span>(optional)</span></label>
+                <input id="tender-code" name="tenderCode" type="text" maxlength="64" placeholder="TH-2026-001">
+              </div>
+              <div class="form-field">
+                <label for="tender-budget">Estimated budget (BDT)</label>
+                <input id="tender-budget" name="estimatedBudget" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="100000.00" required>
+              </div>
             </div>
             <div class="form-field">
               <label for="tender-title">Title</label>
-              <input id="tender-title" name="title" type="text" minlength="3" maxlength="255" required>
+              <input id="tender-title" name="title" type="text" minlength="3" maxlength="255" placeholder="e.g. Campus Network Core Switch Procurement" required>
             </div>
             <div class="form-field">
-              <label for="tender-description">Description</label>
-              <textarea id="tender-description" name="description" minlength="10" maxlength="10000" rows="6" required></textarea>
+              <label for="tender-description">Scope &amp; description</label>
+              <textarea id="tender-description" name="description" minlength="10" maxlength="10000" rows="6" placeholder="Detail technical specifications, deliverables, and compliance terms…" required></textarea>
             </div>
             <div class="tender-form-grid">
               <div class="form-field">
                 <label for="tender-deadline">Submission deadline</label>
-                <input id="tender-deadline" name="submissionDeadline" type="datetime-local" required>
-              </div>
-              <div class="form-field">
-                <label for="tender-budget">Estimated budget</label>
-                <input id="tender-budget" name="estimatedBudget" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+                <input id="tender-deadline" name="submissionDeadline" type="datetime-local" aria-describedby="deadline-hint" required><small class="field-hint" id="deadline-hint">Enter the deadline in your local time zone.</small>
               </div>
             </div>
             <button class="button button-primary tender-submit" type="submit" data-tender-submit>Create draft</button>
@@ -302,14 +378,14 @@
           <div class="card-heading"><div><p class="card-kicker">BUYER DECISIONS</p><h2>Pending recommendations</h2></div></div>
           <p class="tender-feedback" data-buyer-workflow-feedback role="status" aria-live="polite" hidden></p>
           <div class="tender-list" data-buyer-approvals aria-live="polite">
-            <div class="empty-state tender-empty">Pending recommendations will load from the approvals API.</div>
+            <div class="empty-state tender-empty">Pending recommendations will appear here.</div>
           </div>
           <div class="tender-detail-card" data-buyer-approval-detail hidden></div>
         </div>
         <div class="procurement-section">
           <div class="card-heading"><div><p class="card-kicker">FINALIZED CONTRACTS</p><h2>Awarded contracts</h2></div></div>
           <div class="tender-list" data-buyer-awards aria-live="polite">
-            <div class="empty-state tender-empty">Awarded contracts will load from the awards API.</div>
+            <div class="empty-state tender-empty">Awarded contracts will appear here.</div>
           </div>
         </div>
       </div>
@@ -317,69 +393,107 @@
 
     <section class="view-panel" id="seller-view" data-view-panel="seller" aria-labelledby="seller-title" hidden>
       <div class="workspace-heading">
-        <div><p class="eyebrow"><span class="eyebrow-line"></span> SELLER WORKSPACE</p><h1 id="seller-title">Find your next <span>opportunity.</span></h1>
-          <p class="workspace-intro">Browse published opportunities, submit or manage your own bids, and review finalized award results.</p></div>
-        <span class="preview-badge" data-seller-status>AUTH REQUIRED</span>
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> SUPPLIER WORKSPACE</p>
+          <h1 id="seller-title">Find your next <span>opportunity.</span></h1>
+          <p class="workspace-intro">Browse published opportunities, submit or revise sealed bids before deadlines, and track awarded contracts.</p>
+        </div>
+        <span class="preview-badge" data-seller-status>SIGN IN TO CONTINUE</span>
       </div>
-      <div class="procurement-section">
-        <div class="card-heading"><div><p class="card-kicker">PUBLIC OPPORTUNITIES</p><h2>Open tenders</h2></div>
-          <button class="button button-outline button-small" type="button" data-action="load-seller-tenders">Refresh opportunities</button></div>
+
+      <div class="metrics-strip" data-seller-metrics hidden></div>
+      <div class="workspace-tabs" role="tablist" aria-label="Seller sections">
+        <button type="button" role="tab" aria-selected="true" tabindex="0" id="tab-seller-0" aria-controls="panel-seller-0" data-local-tab="seller-0">Open opportunities</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" id="tab-seller-1" aria-controls="panel-seller-1" data-local-tab="seller-1">My bids</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" id="tab-seller-2" aria-controls="panel-seller-2" data-local-tab="seller-2">Awarded contracts</button>
+      </div>
+
+      <div class="procurement-section" id="panel-seller-0" role="tabpanel" aria-labelledby="tab-seller-0" data-local-panel="seller-0">
+        <div class="card-heading">
+          <div><p class="card-kicker">PUBLIC OPPORTUNITIES</p><h2>Open tenders</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-tenders">Refresh opportunities</button>
+        </div>
         <p class="tender-feedback" data-seller-feedback role="status" aria-live="polite" hidden></p>
         <div class="tender-list" data-seller-tender-list aria-live="polite">
-          <div class="empty-state tender-empty">Sign in as Seller to browse open tenders.</div>
+          <div class="empty-state tender-empty">Sign in as a supplier to browse open tenders.</div>
         </div>
       </div>
-      <div class="procurement-section">
-        <div class="card-heading"><div><p class="card-kicker">YOUR SUBMISSIONS</p><h2>My bids</h2></div>
-          <button class="button button-outline button-small" type="button" data-action="load-seller-bids">Refresh bids</button></div>
+
+      <div class="procurement-section" id="panel-seller-1" role="tabpanel" aria-labelledby="tab-seller-1" data-local-panel="seller-1" hidden>
+        <div class="card-heading">
+          <div><p class="card-kicker">YOUR SUBMISSIONS</p><h2>My bids</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-bids">Refresh bids</button>
+        </div>
         <div class="tender-list" data-seller-bid-list aria-live="polite">
-          <div class="empty-state tender-empty">Your submissions will load from the bids API.</div>
+          <div class="empty-state tender-empty">Your submissions will appear here.</div>
         </div>
       </div>
-      <div class="procurement-section">
-        <div class="card-heading"><div><p class="card-kicker">AWARD RESULTS</p><h2>Contracts awarded to your organization</h2></div>
-          <button class="button button-outline button-small" type="button" data-action="load-seller-awards">Refresh awards</button></div>
+
+      <div class="procurement-section" id="panel-seller-2" role="tabpanel" aria-labelledby="tab-seller-2" data-local-panel="seller-2" hidden>
+        <div class="card-heading">
+          <div><p class="card-kicker">AWARD RESULTS</p><h2>Contracts awarded to your organization</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-seller-awards">Refresh awards</button>
+        </div>
         <div class="tender-list" data-seller-awards aria-live="polite">
-          <div class="empty-state tender-empty">Award results will load from the awards API.</div>
+          <div class="empty-state tender-empty">Award results will appear here.</div>
         </div>
       </div>
+
       <template id="seller-bid-form-template">
         <form class="procurement-form" data-seller-bid-form novalidate>
           <input type="hidden" name="tenderId">
           <input type="hidden" name="bidId">
-          <div class="form-field"><label data-bid-form-title>Tender bid</label></div>
-          <div class="form-field"><label for="seller-bid-amount">Bid amount</label>
+          <div class="form-field"><h3 data-bid-form-title>Tender bid</h3><p class="field-hint">Include your full price and technical approach. You can revise your bid while bidding is open.</p></div>
+          <div class="form-field"><label for="seller-bid-amount">Bid amount (BDT)</label>
             <input id="seller-bid-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
           <div class="form-field"><label for="seller-bid-proposal">Technical proposal</label>
             <textarea id="seller-bid-proposal" name="technicalProposal" minlength="10" maxlength="20000" rows="5" required></textarea></div>
-          <button class="button button-primary" type="submit">Submit sealed bid</button>
-          <button class="button button-quiet" type="button" data-seller-action="cancel-edit">Cancel</button>
+          <div class="tender-actions">
+            <button class="button button-primary button-small" type="submit">Submit sealed bid</button>
+            <button class="button button-quiet button-small" type="button" data-seller-action="cancel-edit">Cancel</button>
+          </div>
         </form>
       </template>
     </section>
 
     <section class="view-panel" id="admin-view" data-view-panel="admin" aria-labelledby="admin-title" hidden>
       <div class="workspace-heading">
-        <div><p class="eyebrow"><span class="eyebrow-line"></span> ADMIN WORKSPACE</p><h1 id="admin-title">Decisions with <span>accountability.</span></h1>
-          <p class="workspace-intro">Review bids only after the backend has closed the tender and the submission deadline has passed. Score, rank, and recommend awards.</p></div>
-        <span class="preview-badge" data-admin-status>AUTH REQUIRED</span>
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line"></span> ADMIN WORKSPACE</p>
+          <h1 id="admin-title">Decisions with <span>accountability.</span></h1>
+          <p class="workspace-intro">Review sealed bids only after closure and deadline expiry. Score, rank, and submit award recommendations.</p>
+        </div>
+        <span class="preview-badge" data-admin-status>SIGN IN TO CONTINUE</span>
       </div>
-      <div class="procurement-section">
-        <div class="card-heading"><div><p class="card-kicker">CLOSED TENDER QUEUE</p><h2>Eligible for evaluation</h2></div>
-          <button class="button button-outline button-small" type="button" data-action="load-admin-queue">Refresh queue</button></div>
+
+      <div class="metrics-strip" data-admin-metrics hidden></div>
+      <div class="workspace-tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" role="tab" aria-selected="true" tabindex="0" id="tab-admin-0" aria-controls="panel-admin-0" data-local-tab="admin-0">Evaluation queue</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1" id="tab-admin-1" aria-controls="panel-admin-1" data-local-tab="admin-1">Award records</button>
+      </div>
+
+      <div class="procurement-section" id="panel-admin-0" role="tabpanel" aria-labelledby="tab-admin-0" data-local-panel="admin-0">
+        <div class="card-heading">
+          <div><p class="card-kicker">CLOSED TENDER QUEUE</p><h2>Eligible for evaluation</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-admin-queue">Refresh queue</button>
+        </div>
         <p class="tender-feedback" data-admin-feedback role="status" aria-live="polite" hidden></p>
         <div class="tender-list" data-admin-queue aria-live="polite">
-          <div class="empty-state tender-empty">Closed tenders will load from the public tender API.</div>
+          <div class="empty-state tender-empty">Closed tenders will appear here.</div>
         </div>
         <article class="tender-detail-card" data-admin-review hidden></article>
       </div>
-      <div class="procurement-section">
-        <div class="card-heading"><div><p class="card-kicker">FINALIZED CONTRACTS</p><h2>Award records</h2></div>
-          <button class="button button-outline button-small" type="button" data-action="load-admin-awards">Refresh awards</button></div>
+
+      <div class="procurement-section" id="panel-admin-1" role="tabpanel" aria-labelledby="tab-admin-1" data-local-panel="admin-1" hidden>
+        <div class="card-heading">
+          <div><p class="card-kicker">FINALIZED CONTRACTS</p><h2>Award records</h2></div>
+          <button class="button button-outline button-small" type="button" data-action="load-admin-awards">Refresh awards</button>
+        </div>
         <div class="tender-list" data-admin-awards aria-live="polite">
-          <div class="empty-state tender-empty">Award records will load from the awards API.</div>
+          <div class="empty-state tender-empty">Award records will appear here.</div>
         </div>
       </div>
+
       <template id="admin-evaluation-form-template">
         <form class="procurement-form" data-admin-evaluation-form novalidate>
           <input type="hidden" name="bidId">
@@ -391,9 +505,10 @@
             <div class="form-field"><label for="qualified">Qualification</label><select id="qualified" name="qualified" required><option value="true">Qualified</option><option value="false">Disqualified</option></select></div>
           </div>
           <div class="form-field"><label for="evaluation-remarks">Remarks (optional)</label><textarea id="evaluation-remarks" name="remarks" maxlength="2000" rows="3"></textarea></div>
-          <button class="button button-primary" type="submit">Save evaluation</button>
+          <button class="button button-primary button-small" type="submit">Save evaluation</button>
         </form>
       </template>
+
       <template id="admin-recommend-form-template">
         <form class="procurement-form" data-admin-recommend-form novalidate>
           <h3>Recommend an award</h3>
@@ -415,8 +530,8 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <a class="footer-brand" href="#overview">Tender<span>Haat</span></a>
-      <p>Transparent procurement. Thoughtfully delivered.</p>
-      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> API-POWERED · SERVER-AUTHORIZED</span>
+      <p>Better opportunities. Clearer decisions.</p>
+      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> FROM OPPORTUNITY TO AWARD</span>
     </div>
   </footer>
 </body>
