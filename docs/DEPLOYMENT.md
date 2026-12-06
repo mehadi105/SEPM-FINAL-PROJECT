@@ -27,11 +27,11 @@ Never commit secrets to Git. Set these in the Render service environment before 
 
 ## 2. GitHub Actions Secrets & Protected Environment
 
-`.github/workflows/ci.yml` includes three jobs:
+`.github/workflows/ci.yml` runs on pushes (`feature/**`, `develop`, `main`), pull requests, and manual `workflow_dispatch`, and includes three jobs:
 
 1. `test` (**Java 21 tests and package**): provisions `postgres:16-alpine` (`tenderhaat_test`) and executes `mvn -B -ntp clean verify` (Surefire unit tests + Failsafe Flyway/PostgreSQL integration tests).
 2. `docker` (**Docker image build**, `needs: test`): validates `docker compose --env-file .env.example config` and builds the multi-stage `Dockerfile`.
-3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): runs **only** on `push` to `main` inside the protected GitHub Environment `production`.
+3. `deploy` (**Deploy to Render**, `needs: [test, docker]`): manually triggered **only** via `workflow_dispatch` on `main` (not automatic on every `push` to `main`) inside the protected GitHub Environment `production`.
 
 ### Repository / Environment Setup Checklist
 
